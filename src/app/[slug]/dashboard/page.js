@@ -7,6 +7,10 @@ import { fetchAllOrders, fetchAllstoreMembers, fetchProducts } from '@/actions/f
 import connectDB from '@/utils/connectDB'
 import Expense from '@/models/expense'
 import Customer from '@/models/customer'
+import Order from '@/models/order'
+import CreditPayment from '@/models/creditPayment'
+import WalletTransaction from '@/models/walletTransaction'
+import InventoryTransaction from '@/models/models/InventoryTransaction'
 import StoreMembership from '@/models/storeMembership'
 import Store from '@/models/store'
 import User from '@/models/user'
@@ -153,7 +157,7 @@ const DashBoardPage = async ({ params, searchParams }) => {
     isCancelled: false,
     status: { $ne: 'rejected' },
     createdAt: { $gte: periodStart, $lte: periodEnd }
-  }).lean()
+  }).sort({ createdAt: -1 }).lean()
   
   const totalExpenses = periodExpenses.reduce((sum, expense) => sum + (expense.amount || 0), 0)
 
@@ -185,6 +189,151 @@ const DashBoardPage = async ({ params, searchParams }) => {
     : []
 
   console.log('Orders in selected period:', filteredOrders.length)
+
+  const [cancelledOrders, inventoryTransactions, creditPayments, storeCustomers] = await Promise.all([
+    Order.find({
+      slug,
+      isCancelled: true,
+      cancelledAt: { $gte: periodStart, $lte: periodEnd }
+    })
+      .select('_id orderNum customerName orderName cancelledBy cancellationReason cancelledAt')
+      .sort({ cancelledAt: -1 })
+      .limit(10)
+      .lean(),
+    InventoryTransaction.find({
+      slug,
+      type: { $nin: ['SALE', 'COMPLEMENTARY'] },
+      createdAt: { $gte: periodStart, $lte: periodEnd }
+    })
+      .select('productId type quantity notes createdAt')
+      .sort({ createdAt: -1 })
+      .limit(10)
+      .lean(),
+    CreditPayment.find({
+      storeId: store._id,
+      paymentDate: { $gte: periodStart, $lte: periodEnd }
+    })
+      .select('customerId amount paymentMethod recordedBy paymentDate receiptNumber')
+      .populate('customerId', 'name')
+      .sort({ paymentDate: -1 })
+      .limit(10)
+      .lean(),
+    Customer.find({ storeId: store._id, isDeleted: { $ne: true } })
+      .select('_id name')
+      .lean()
+  ])
+
+  const walletTransactions = storeCustomers.length
+    ? await WalletTransaction.find({
+        customer: { $in: storeCustomers.map((customer) => customer._id) },
+        type: { $in: ['Deposit', 'Refund', 'Adjustment'] },
+        createdAt: { $gte: periodStart, $lte: periodEnd }
+      })
+        .select('customer type amount paymentMethod remarks createdBy createdAt')
+        .sort({ createdAt: -1 })
+        .limit(10)
+        .lean()
+    : []
+
+  const customerNames = new Map(storeCustomers.map((customer) => [
+    String(customer._id),
+    customer.name
+  ]))
+  const productNames = new Map(
+    (Array.isArray(products) ? products : []).map((product) => [
+      String(product._id),
+      { name: product.name, unit: product.unit }
+    ])
+  )
+
+  const activityEvents = [
+    ...filteredOrders.slice(0, 10).map((order) => {
+      const customerName = order.customerName || order.orderName || 'Walk-in customer'
+      const isComplimentary = String(order.transactionType || '').toUpperCase() === 'COMPLIMENTARY'
+      const orderAmount = Number(order.totalAmount)
+      const amount = Number.isFinite(orderAmount)
+        ? orderAmount
+        : Math.max(0, getProductSalesAmount(order) - (Number(order.discountCost) || 0)) +
+          (Number(order.deliveryCost) || 0) +
+          (Number(order.serviceChargeCost) || 0)
+
+      return {
+        id: `order-${order._id}`,
+        type: 'sale',
+        title: isComplimentary
+          ? 'Complimentary sale'
+          : Number(order.bal) > 0 ? 'Credit sale recorded' : 'Sale recorded',
+        description: `${order.orderNum ? `Order #${order.orderNum} · ` : ''}${customerName}`,
+        actor: order.soldBy || '',
+        amount,
+        occurredAt: order.createdAt
+      }
+    }),
+    ...cancelledOrders.map((order) => ({
+      id: `cancelled-${order._id}`,
+      type: 'cancelled',
+      title: 'Order cancelled',
+      description: `${order.orderNum ? `Order #${order.orderNum} · ` : ''}${order.customerName || order.orderName || 'Walk-in customer'}${order.cancellationReason ? ` · ${order.cancellationReason}` : ''}`,
+      actor: order.cancelledBy || '',
+      occurredAt: order.cancelledAt
+    })),
+    ...periodExpenses.slice(0, 10).map((expense) => ({
+      id: `expense-${expense._id}`,
+      type: 'expense',
+      title: 'Expense recorded',
+      description: expense.Description || 'Store expense',
+      actor: expense.user || '',
+      amount: Number(expense.amount) || 0,
+      occurredAt: expense.createdAt
+    })),
+    ...inventoryTransactions.map((transaction) => {
+      const product = productNames.get(String(transaction.productId))
+      const quantity = Number(transaction.quantity) || 0
+      const quantityLabel = `${quantity > 0 ? '+' : ''}${quantity}${product?.unit ? ` ${product.unit}` : ''}`
+      const activityType = {
+        RESTOCK: 'Stock restocked',
+        ADJUSTMENT: 'Stock adjusted',
+        RETURN: 'Stock returned',
+        DAMAGED: 'Stock marked damaged',
+        EXPIRED: 'Stock marked expired',
+        TRANSFER_IN: 'Stock transferred in',
+        TRANSFER_OUT: 'Stock transferred out'
+      }[transaction.type] || 'Inventory updated'
+
+      return {
+        id: `inventory-${transaction._id}`,
+        type: 'inventory',
+        title: activityType,
+        description: `${product?.name || 'Product'} · ${quantityLabel}${transaction.notes ? ` · ${transaction.notes}` : ''}`,
+        occurredAt: transaction.createdAt
+      }
+    }),
+    ...creditPayments.map((payment) => ({
+      id: `credit-payment-${payment._id}`,
+      type: 'credit-payment',
+      title: 'Credit payment received',
+      description: `${payment.customerId?.name || 'Customer'} · ${payment.paymentMethod || 'Payment'}`,
+      actor: payment.recordedBy || '',
+      amount: Number(payment.amount) || 0,
+      occurredAt: payment.paymentDate || payment.createdAt
+    })),
+    ...walletTransactions.map((transaction) => ({
+      id: `wallet-${transaction._id}`,
+      type: 'wallet',
+      title: `Customer wallet ${String(transaction.type || '').toLowerCase()}`,
+      description: `${customerNames.get(String(transaction.customer)) || 'Customer'}${transaction.paymentMethod ? ` · ${transaction.paymentMethod}` : ''}${transaction.remarks ? ` · ${transaction.remarks}` : ''}`,
+      actor: transaction.createdBy || '',
+      amount: Number(transaction.amount) || 0,
+      occurredAt: transaction.createdAt
+    }))
+  ]
+    .filter((activity) => activity.occurredAt && !Number.isNaN(new Date(activity.occurredAt).getTime()))
+    .sort((a, b) => new Date(b.occurredAt) - new Date(a.occurredAt))
+    .slice(0, 8)
+    .map((activity) => ({
+      ...activity,
+      occurredAt: new Date(activity.occurredAt).toISOString()
+    }))
 
   const grossProductSales = filteredOrders.reduce((sum, order) => sum + getProductSalesAmount(order), 0)
   const totalDiscount = filteredOrders.reduce((sum, order) => {
@@ -303,6 +452,7 @@ const DashBoardPage = async ({ params, searchParams }) => {
       stats={stats} 
       recentOrders={recentOrders}
       salesData={dailySalesData}
+      recentActivity={activityEvents}
       selectedMonth={selectedMonth}
       selectedMonthLabel={selectedMonthLabel}
       filterMode={filterMode}
