@@ -8,7 +8,7 @@ const Payment = async({params})=>{
 
    const     payment= await fetchAllPayments(slug) 
    const     allPayment= await fetchAllPaymentsByDates(slug) 
-   const storeSettings = await StoreSettings.findOne({ slug }).select('deliveryEnabled serviceChargeEnabled').lean()
+   const storeSettings = await StoreSettings.findOne({ slug }).select('deliveryEnabled serviceChargeEnabled discountEnabled').lean()
 
     return(
         <>            
@@ -18,6 +18,7 @@ const Payment = async({params})=>{
       slug={slug}
       deliveryEnabled={storeSettings?.deliveryEnabled === true}
       serviceChargeEnabled={storeSettings?.serviceChargeEnabled === true}
+      discountEnabled={storeSettings?.discountEnabled === true}
        />
         </>
     )

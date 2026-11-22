@@ -177,6 +177,12 @@ export async function POST(req) {
                   <td class="text-right">${currencyFormat(invoiceData.serviceChargeCost)}</td>
                 </tr>
                 ` : ''}
+                ${Number(invoiceData.discountCost || 0) > 0 ? `
+                <tr>
+                  <td colspan="3" class="text-right">DISCOUNT:</td>
+                  <td class="text-right">-${currencyFormat(invoiceData.discountCost)}</td>
+                </tr>
+                ` : ''}
                 <tr class="total-row">
                   <td colspan="3" class="text-right">TOTAL AMOUNT:</td>
                   <td class="text-right">${currencyFormat(totalAmount)}</td>

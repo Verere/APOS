@@ -44,6 +44,7 @@ const PosPage = ({
   enableBusinessDate = false,
   deliveryEnabled = false,
   serviceChargeEnabled = false,
+  discountEnabled = false,
   otherPaymentMethods = [],
   bankNames = [],
   referrerBonusPercentage = 0,
@@ -508,6 +509,25 @@ const PosPage = ({
         return;
       }
     }
+    let discountCost = 0;
+    if (discountEnabled && window.confirm('Do you want to apply a discount to this invoice?')) {
+      const discountTypeInput = window.prompt('Enter discount type: FIXED or PERCENT:', 'FIXED');
+      if (discountTypeInput !== null) {
+        const normalizedType = String(discountTypeInput).trim().toUpperCase()
+        const isPercent = normalizedType === 'PERCENT'
+        const discountInput = window.prompt(isPercent ? 'Enter discount percentage (0-100):' : 'Enter discount amount:', '0')
+        const parsedDiscount = Number(discountInput)
+        if (discountInput !== null && Number.isFinite(parsedDiscount) && parsedDiscount >= 0 && (!isPercent || parsedDiscount <= 100)) {
+          const subtotal = items.reduce((sum, item) => (
+            sum + Number(item.amount ?? item.total ?? ((item.price ?? item.unitPrice ?? 0) * (item.qty ?? item.quantity ?? 0)))
+          ), 0)
+          discountCost = isPercent ? subtotal * parsedDiscount / 100 : parsedDiscount
+        } else if (discountInput !== null) {
+          toast.error(isPercent ? 'Discount percentage must be between 0 and 100' : 'Discount amount must be a non-negative number')
+          return
+        }
+      }
+    }
     const subtotal = items.reduce((sum, item) => (
       sum + Number(item.amount ?? item.total ?? ((item.price ?? item.unitPrice ?? 0) * (item.qty ?? item.quantity ?? 0)))
     ), 0);
@@ -515,19 +535,20 @@ const PosPage = ({
     setInvoiceData({
       orderNum: 'DRAFT',
       items,
-      totalAmount: subtotal + deliveryCost + serviceChargeCost,
+      totalAmount: subtotal - discountCost + deliveryCost + serviceChargeCost,
       deliveryCost,
       serviceChargeCost,
+      discountCost,
       paymentAmount: 0,
-      creditAmount: subtotal + deliveryCost + serviceChargeCost,
+      creditAmount: subtotal - discountCost + deliveryCost + serviceChargeCost,
       bDate,
       customer: selectedCustomerData || null,
       isPreview: true,
     });
     setShowInvoiceModal(true);
-  }, [cart, deliveryEnabled, serviceChargeEnabled, selectedCustomerData, bDate]);
+  }, [cart, deliveryEnabled, serviceChargeEnabled, discountEnabled, selectedCustomerData, bDate]);
 
-  const handleConfirmCreditPayment = useCallback(async ({ paymentAmount, creditAmount, paymentMethod, otherPaymentMethod, transferBank, transferReference, deliveryEnabled: addDelivery, deliveryCost, serviceChargeEnabled: addServiceCharge, serviceChargeCost }) => {
+  const handleConfirmCreditPayment = useCallback(async ({ paymentAmount, creditAmount, paymentMethod, otherPaymentMethod, transferBank, transferReference, deliveryEnabled: addDelivery, deliveryCost, serviceChargeEnabled: addServiceCharge, serviceChargeCost, discountEnabled: addDiscount, discountCost, discountType }) => {
     const items = cart?.cartItems || cart || [];
     setShowCreditPaymentModal(false);
     setLoading(true);
@@ -553,6 +574,9 @@ const PosPage = ({
           deliveryCost,
           serviceChargeEnabled: addServiceCharge,
           serviceChargeCost,
+          discountEnabled: addDiscount,
+          discountCost,
+          discountType,
           allowDecimalQuantity,
         }),
       });
@@ -1158,6 +1182,7 @@ const PosPage = ({
           customer={selectedCustomerData}
           allowDelivery={deliveryEnabled}
           allowServiceCharge={serviceChargeEnabled}
+          allowDiscount={discountEnabled}
           otherPaymentMethods={otherPaymentMethods}
           bankNames={bankNames}
           onSuccess={() => {
@@ -1181,6 +1206,7 @@ const PosPage = ({
           bankNames={bankNames}
           allowDelivery={deliveryEnabled}
           allowServiceCharge={serviceChargeEnabled}
+          allowDiscount={discountEnabled}
           onConfirm={handleConfirmCreditPayment}
         />
       </>

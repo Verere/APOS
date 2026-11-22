@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react'
 import { X, CreditCard, Wallet, Banknote, Building2, ArrowRightLeft, FileText } from 'lucide-react'
 import { currencyFormat } from '@/utils/currency'
 
-const CreditPaymentModal = ({ isOpen, onClose, totalAmount, customerName, customer, allowDelivery = false, allowServiceCharge = false, otherPaymentMethods = [], bankNames = [], onConfirm }) => {
+const CreditPaymentModal = ({ isOpen, onClose, totalAmount, customerName, customer, allowDelivery = false, allowServiceCharge = false, allowDiscount = false, otherPaymentMethods = [], bankNames = [], onConfirm }) => {
   const [wantToPayNow, setWantToPayNow] = useState(false)
   const [paymentAmount, setPaymentAmount] = useState(0)
   const [paymentMethod, setPaymentMethod] = useState('CASH')
@@ -12,6 +12,9 @@ const CreditPaymentModal = ({ isOpen, onClose, totalAmount, customerName, custom
   const [deliveryFeeInput, setDeliveryFeeInput] = useState('')
   const [serviceChargeSelected, setServiceChargeSelected] = useState(false)
   const [serviceChargeInput, setServiceChargeInput] = useState('')
+  const [discountSelected, setDiscountSelected] = useState(false)
+  const [discountType, setDiscountType] = useState('FIXED')
+  const [discountInput, setDiscountInput] = useState('')
   const [otherPaymentMethod, setOtherPaymentMethod] = useState('')
   const [transferBank, setTransferBank] = useState('')
   const [transferReference, setTransferReference] = useState('')
@@ -19,7 +22,15 @@ const CreditPaymentModal = ({ isOpen, onClose, totalAmount, customerName, custom
   const deliveryAmount = allowDelivery && deliverySelected && Number.isFinite(parsedDeliveryFee) && parsedDeliveryFee >= 0
     ? parsedDeliveryFee
     : 0
-  const effectiveTotalAmount = Number(totalAmount || 0) + deliveryAmount
+  const parsedDiscount = Number(discountInput || 0)
+  const baseAmount = Number(totalAmount || 0)
+  const discountAmount = allowDiscount && discountSelected && Number.isFinite(parsedDiscount) && parsedDiscount >= 0
+    ? discountType === 'PERCENT'
+      ? Math.min(baseAmount, baseAmount * Math.min(100, parsedDiscount) / 100)
+      : Math.min(baseAmount, parsedDiscount)
+    : 0
+  const hasInvalidDiscount = allowDiscount && discountSelected && (!Number.isFinite(parsedDiscount) || parsedDiscount < 0 || (discountType === 'PERCENT' && parsedDiscount > 100))
+  const effectiveTotalAmount = Math.max(0, baseAmount - discountAmount) + deliveryAmount
   const hasInvalidDeliveryFee = allowDelivery && deliverySelected && (!Number.isFinite(parsedDeliveryFee) || parsedDeliveryFee < 0)
   const parsedServiceCharge = Number(serviceChargeInput || 0)
   const serviceChargeAmount = allowServiceCharge && serviceChargeSelected && Number.isFinite(parsedServiceCharge) && parsedServiceCharge >= 0
@@ -42,6 +53,9 @@ const CreditPaymentModal = ({ isOpen, onClose, totalAmount, customerName, custom
     setDeliveryFeeInput('')
     setServiceChargeSelected(false)
     setServiceChargeInput('')
+    setDiscountSelected(false)
+    setDiscountType('FIXED')
+    setDiscountInput('')
   }, [isOpen])
 
   useEffect(() => {
@@ -54,7 +68,7 @@ const CreditPaymentModal = ({ isOpen, onClose, totalAmount, customerName, custom
   }, [wantToPayNow, paymentAmount, payableTotalAmount])
 
   const handleConfirm = () => {
-    if (hasInvalidDeliveryFee || hasInvalidServiceCharge || paymentAmount > payableTotalAmount) return
+    if (hasInvalidDeliveryFee || hasInvalidServiceCharge || hasInvalidDiscount || paymentAmount > payableTotalAmount) return
     if (wantToPayNow && paymentMethod === 'WALLET' && Number(paymentAmount) > Number(customer?.walletBalance || 0)) return
     if (wantToPayNow && paymentMethod === 'OTHER' && !otherPaymentMethod) return
     if (wantToPayNow && paymentMethod === 'TRANSFER' && (!transferBank || !transferReference.trim())) return
@@ -66,6 +80,9 @@ const CreditPaymentModal = ({ isOpen, onClose, totalAmount, customerName, custom
       deliveryCost: deliveryAmount,
       serviceChargeEnabled: serviceChargeSelected && allowServiceCharge,
       serviceChargeCost: serviceChargeAmount,
+      discountEnabled: discountSelected && allowDiscount,
+      discountCost: discountAmount,
+      discountType,
       paymentMethod: wantToPayNow ? paymentMethod : null,
       otherPaymentMethod,
       transferBank,
@@ -182,6 +199,57 @@ const CreditPaymentModal = ({ isOpen, onClose, totalAmount, customerName, custom
                 </div>
               )}
               {hasInvalidServiceCharge && <p className="text-sm text-red-600">Enter a valid non-negative service charge.</p>}
+            </div>
+          )}
+
+          {allowDiscount && (
+            <div className="space-y-3 rounded-xl border-2 border-emerald-200 bg-emerald-50 p-4">
+              <label className="flex items-center justify-between gap-3 cursor-pointer">
+                <span className="font-semibold text-gray-900">Apply discount</span>
+                <input
+                  type="checkbox"
+                  checked={discountSelected}
+                  onChange={(e) => setDiscountSelected(e.target.checked)}
+                  className="h-5 w-5 accent-emerald-600"
+                />
+              </label>
+              {discountSelected && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-sm font-medium text-gray-700">Type</label>
+                    <select
+                      value={discountType}
+                      onChange={(e) => setDiscountType(e.target.value)}
+                      className="w-full rounded-lg border-2 border-emerald-300 px-3 py-3"
+                    >
+                      <option value="FIXED">Fixed amount</option>
+                      <option value="PERCENT">Percentage</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-sm font-medium text-gray-700">
+                      {discountType === 'PERCENT' ? 'Percentage' : 'Amount'}
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      max={discountType === 'PERCENT' ? 100 : undefined}
+                      step="0.01"
+                      value={discountInput}
+                      onChange={(e) => setDiscountInput(e.target.value)}
+                      placeholder={discountType === 'PERCENT' ? '0-100' : 'Enter discount'}
+                      className="w-full rounded-lg border-2 border-emerald-300 px-3 py-3"
+                    />
+                  </div>
+                </div>
+              )}
+              {discountAmount > 0 && (
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-700">Discount:</span>
+                  <span className="font-semibold text-emerald-700">-{currencyFormat(discountAmount)}</span>
+                </div>
+              )}
+              {hasInvalidDiscount && <p className="text-sm text-red-600">Enter a valid discount between 0 and {discountType === 'PERCENT' ? '100%' : currencyFormat(baseAmount)}.</p>}
             </div>
           )}
 

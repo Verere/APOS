@@ -12,29 +12,35 @@ import {
   ArrowDownCircle,
   Wallet,
   Truck,
+  Tag,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { currencyFormat } from '@/utils/currency'
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 
-const DashboardContent = ({ stats, recentOrders, salesData, selectedMonth, selectedMonthLabel, deliveryEnabled = false, serviceChargeEnabled = false }) => {
+const DashboardContent = ({ stats, recentOrders, salesData, selectedMonth, selectedMonthLabel, filterMode, selectedDate, selectedPeriodLabel, deliveryEnabled = false, serviceChargeEnabled = false, discountEnabled = false }) => {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const netProfit = (stats?.totalProfit || 0) - (stats?.totalExpenses || 0);
 
-  const handleMonthChange = (event) => {
-    const monthValue = event.target.value
+  const updateDateFilter = (key, value) => {
     const params = new URLSearchParams(searchParams?.toString() || '')
 
-    if (monthValue) {
-      params.set('month', monthValue)
-    } else {
-      params.delete('month')
-    }
+    params.delete('date')
+    params.delete('month')
+    if (value) params.set(key, value)
 
     const query = params.toString()
     router.push(query ? `${pathname}?${query}` : pathname)
+  }
+
+  const handleFilterModeChange = (event) => {
+    if (event.target.value === 'month') {
+      updateDateFilter('month', selectedMonth)
+    } else {
+      updateDateFilter('date', selectedDate)
+    }
   }
 
   const kpiCards = [
@@ -64,6 +70,15 @@ const DashboardContent = ({ stats, recentOrders, salesData, selectedMonth, selec
       isPositive: true,
       icon: DollarSign,
       color: 'bg-violet-600',
+    }] : []),
+    ...(discountEnabled || Number(stats?.totalDiscount || 0) > 0 ? [{
+      title: 'Discounts',
+      value: currencyFormat(stats?.totalDiscount || 0),
+      subtitle: 'Discounts applied to sales',
+      change: null,
+      isPositive: true,
+      icon: Tag,
+      color: 'bg-emerald-600',
     }] : []),
   
     {
@@ -128,18 +143,30 @@ const DashboardContent = ({ stats, recentOrders, salesData, selectedMonth, selec
               Dashboard Overview
             </h1>
             <p className="text-blue-100 text-sm sm:text-base">
-              Viewing stats for {selectedMonthLabel || 'current month'}.
+              Viewing stats for {selectedPeriodLabel || 'today'}.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 text-white bg-white/15 backdrop-blur-sm rounded-lg px-3 py-2 w-fit border border-white/30">
-              <span className="text-sm font-semibold">Month</span>
-              <input
-                type="month"
-                value={selectedMonth || ''}
-                onChange={handleMonthChange}
+              <span className="text-sm font-semibold">Filter by</span>
+              <select
+                value={filterMode || 'date'}
+                onChange={handleFilterModeChange}
                 className="bg-transparent text-sm font-medium text-white focus:outline-none [color-scheme:dark]"
-                aria-label="Filter dashboard stats by month"
+                aria-label="Choose dashboard date filter"
+              >
+                <option value="date" className="text-gray-900">Date</option>
+                <option value="month" className="text-gray-900">Month</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-white bg-white/15 backdrop-blur-sm rounded-lg px-3 py-2 w-fit border border-white/30">
+              <span className="text-sm font-semibold">{filterMode === 'month' ? 'Month' : 'Date'}</span>
+              <input
+                type={filterMode === 'month' ? 'month' : 'date'}
+                value={filterMode === 'month' ? selectedMonth || '' : selectedDate || ''}
+                onChange={(event) => updateDateFilter(filterMode === 'month' ? 'month' : 'date', event.target.value)}
+                className="bg-transparent text-sm font-medium text-white focus:outline-none [color-scheme:dark]"
+                aria-label={`Filter dashboard stats by ${filterMode === 'month' ? 'month' : 'date'}`}
               />
             </label>
             <div className="flex items-center gap-2 text-white bg-white/20 backdrop-blur-sm rounded-lg px-4 py-2 w-fit">
@@ -231,7 +258,7 @@ const DashboardContent = ({ stats, recentOrders, salesData, selectedMonth, selec
           <CardHeader className="border-b border-blue-100 bg-gradient-to-r from-blue-50 to-purple-50">
             <CardTitle className="flex items-center gap-2 text-lg sm:text-xl font-bold text-gray-800">
               <TrendingUp className="text-blue-600" size={24} />
-              Daily Sales - {selectedMonthLabel || 'Current Month'}
+              {filterMode === 'month' ? `Daily Sales - ${selectedMonthLabel || 'Current Month'}` : `Sales - ${selectedPeriodLabel || 'Today'}`}
             </CardTitle>
           </CardHeader>
           <CardContent className="p-4 sm:p-6">

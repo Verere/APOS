@@ -43,3 +43,17 @@ test('orders without delivery keep their amount unchanged', () => {
   assert.equal(getProductSalesAmount(order), 1000)
   assert.equal(getOrderTotal(order), 1000)
 })
+
+test('discounts reduce the amount due while staying separate from product subtotal', () => {
+  const order = { amount: 1000, totalAmount: 900, discountCost: 100 }
+
+  assert.equal(getProductSalesAmount(order), 1000)
+  assert.equal(getOrderTotal(order), 900)
+})
+
+test('legacy totals recover gross product sales from applied discounts', () => {
+  const order = { amount: 900, totalAmount: 900, discountCost: 100 }
+
+  assert.equal(getProductSalesAmount(order), 1000)
+  assert.equal(getOrderTotal(order), 900)
+})

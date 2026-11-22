@@ -70,6 +70,7 @@ export async function GET(request, { params }) {
         enableBusinessDate: false,
         deliveryEnabled: false,
         serviceChargeEnabled: false,
+        discountEnabled: false,
         otherPaymentMethods: [],
         bankNames: [],
         printInvoiceEnabled: false,

@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import ExportButtons from '@/components/ExportButtons';
 
-const PaymentTable=({payments, allPayment, slug, deliveryEnabled = false, serviceChargeEnabled = false})=>{
+const PaymentTable=({payments, allPayment, slug, deliveryEnabled = false, serviceChargeEnabled = false, discountEnabled = false})=>{
  
     const { replace } = useRouter();
     const [selectedDate, setSelectedDate] = useState(null);
@@ -71,6 +71,7 @@ const PaymentTable=({payments, allPayment, slug, deliveryEnabled = false, servic
         other: 0,
         delivery: 0,
         serviceCharge: 0,
+        discount: 0,
         completed: 0,
         partial: 0,
         splitPayments: 0
@@ -80,6 +81,7 @@ const PaymentTable=({payments, allPayment, slug, deliveryEnabled = false, servic
         stats.total += payment.amountPaid || 0;
         stats.delivery += Number(payment.deliveryCost || 0);
         stats.serviceCharge += Number(payment.serviceChargeCost || 0);
+        stats.discount += Number(payment.discountCost || 0);
 
         // Check if it's new schema with paymentMethods array
         if (payment.paymentMethods && Array.isArray(payment.paymentMethods)) {
@@ -110,6 +112,7 @@ const PaymentTable=({payments, allPayment, slug, deliveryEnabled = false, servic
 
       return stats;
     }, [filteredPayments]);
+    const showDiscount = discountEnabled || paymentStats.discount > 0;
 
     const exportReport = async (formatType) => {
       setExportLoading(formatType);
@@ -157,6 +160,7 @@ const PaymentTable=({payments, allPayment, slug, deliveryEnabled = false, servic
             balance: amount(payment.balance),
             deliveryCost: amount(payment.deliveryCost),
             serviceChargeCost: amount(payment.serviceChargeCost),
+            discountCost: amount(payment.discountCost),
             status: status.charAt(0).toUpperCase() + status.slice(1).toLowerCase(),
             businessDate: payment.bDate || (isoDate ? formatReportDate(isoDate) : ''),
             isoDate,
@@ -180,6 +184,7 @@ const PaymentTable=({payments, allPayment, slug, deliveryEnabled = false, servic
           'User',
           ...(deliveryEnabled ? ['Delivery Fee (NGN)'] : []),
           ...(serviceChargeEnabled ? ['Service Charge (NGN)'] : []),
+          ...(showDiscount ? ['Discount (NGN)'] : []),
         ];
         const filterDescription = [
           `Date: ${selectedDate ? format(selectedDate, 'dd/MM/yyyy') : 'All dates'}`,
@@ -209,6 +214,7 @@ const PaymentTable=({payments, allPayment, slug, deliveryEnabled = false, servic
             metadataRow('Cash (NGN)', paymentStats.cash, 'POS (NGN)', paymentStats.pos, 'Transfer (NGN)', paymentStats.transfer, 'Other (NGN)', paymentStats.other, 'Split payments', paymentStats.splitPayments),
             ...(deliveryEnabled ? [metadataRow('Total delivery fees (NGN)', paymentStats.delivery)] : []),
             ...(serviceChargeEnabled ? [metadataRow('Total service charges (NGN)', paymentStats.serviceCharge)] : []),
+            ...(showDiscount ? [metadataRow('Total discounts (NGN)', paymentStats.discount)] : []),
             metadataRow(),
             headers,
             ...exportRows.map((payment) => [
@@ -224,6 +230,7 @@ const PaymentTable=({payments, allPayment, slug, deliveryEnabled = false, servic
               payment.user,
               ...(deliveryEnabled ? [payment.deliveryCost] : []),
               ...(serviceChargeEnabled ? [payment.serviceChargeCost] : []),
+              ...(showDiscount ? [payment.discountCost] : []),
             ]),
           ];
           const csvContent = `\uFEFF${csvRows
@@ -254,6 +261,7 @@ const PaymentTable=({payments, allPayment, slug, deliveryEnabled = false, servic
               payment.user,
               ...(deliveryEnabled ? [formatReportCurrency(payment.deliveryCost)] : []),
               ...(serviceChargeEnabled ? [formatReportCurrency(payment.serviceChargeCost)] : []),
+              ...(showDiscount ? [formatReportCurrency(payment.discountCost)] : []),
             ];
             values.forEach((value, index) => {
               columnWidths[index] = Math.min(
@@ -265,7 +273,7 @@ const PaymentTable=({payments, allPayment, slug, deliveryEnabled = false, servic
           worksheet.columns = columnWidths.map((width) => ({ width }));
           const reportLastColumn = worksheet.getColumn(headers.length).letter;
           const summaryLastColumn = worksheet.getColumn(
-            Math.max(headers.length, 10 + (deliveryEnabled ? 2 : 0) + (serviceChargeEnabled ? 2 : 0))
+            Math.max(headers.length, 10 + (deliveryEnabled ? 2 : 0) + (serviceChargeEnabled ? 2 : 0) + (showDiscount ? 2 : 0))
           ).letter;
           let feeSummaryColumn = 11;
           const lastColumn = summaryLastColumn;
@@ -314,6 +322,11 @@ const PaymentTable=({payments, allPayment, slug, deliveryEnabled = false, servic
           if (serviceChargeEnabled) {
             worksheet.getCell(6, feeSummaryColumn).value = 'Service charges (NGN)';
             worksheet.getCell(6, feeSummaryColumn + 1).value = paymentStats.serviceCharge;
+            feeSummaryColumn += 2;
+          }
+          if (showDiscount) {
+            worksheet.getCell(6, feeSummaryColumn).value = 'Discounts (NGN)';
+            worksheet.getCell(6, feeSummaryColumn + 1).value = paymentStats.discount;
             feeSummaryColumn += 2;
           }
           worksheet.getRow(7).values = headers;
@@ -365,6 +378,10 @@ const PaymentTable=({payments, allPayment, slug, deliveryEnabled = false, servic
             const serviceChargeAmountColumn = deliveryEnabled ? 14 : 12;
             worksheet.getCell(6, serviceChargeAmountColumn).numFmt = '"₦"#,##0.00;[Red]-"₦"#,##0.00';
           }
+          if (showDiscount) {
+            const discountAmountColumn = 12 + (deliveryEnabled ? 2 : 0) + (serviceChargeEnabled ? 2 : 0);
+            worksheet.getCell(6, discountAmountColumn).numFmt = '"₦"#,##0.00;[Red]-"₦"#,##0.00';
+          }
           worksheet.getRow(7).eachCell((cell) => {
             cell.font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FFFFFFFF' } };
             cell.fill = {
@@ -395,6 +412,7 @@ const PaymentTable=({payments, allPayment, slug, deliveryEnabled = false, servic
               payment.user,
               ...(deliveryEnabled ? [payment.deliveryCost] : []),
               ...(serviceChargeEnabled ? [payment.serviceChargeCost] : []),
+              ...(showDiscount ? [payment.discountCost] : []),
             ]);
             row.height = 21;
             row.eachCell((cell, columnNumber) => {
@@ -409,11 +427,25 @@ const PaymentTable=({payments, allPayment, slug, deliveryEnabled = false, servic
               };
               cell.alignment = {
                 vertical: 'middle',
-                horizontal: [4, 5, 6].includes(columnNumber) ? 'right' : 'left',
+                horizontal: [
+                  4,
+                  5,
+                  6,
+                  ...(deliveryEnabled ? [11] : []),
+                  ...(serviceChargeEnabled ? [11 + Number(deliveryEnabled)] : []),
+                  ...(showDiscount ? [11 + Number(deliveryEnabled) + Number(serviceChargeEnabled)] : []),
+                ].includes(columnNumber) ? 'right' : 'left',
                 wrapText: [2, 3].includes(columnNumber),
               };
             });
-            for (const columnNumber of [4, 5, 6]) {
+            for (const columnNumber of [
+              4,
+              5,
+              6,
+              ...(deliveryEnabled ? [11] : []),
+              ...(serviceChargeEnabled ? [11 + Number(deliveryEnabled)] : []),
+              ...(showDiscount ? [11 + Number(deliveryEnabled) + Number(serviceChargeEnabled)] : []),
+            ]) {
               row.getCell(columnNumber).numFmt = '"₦"#,##0.00;[Red]-"₦"#,##0.00';
             }
             if (payment.isoDate) row.getCell(8).numFmt = 'dd mmm yyyy';
@@ -459,6 +491,7 @@ const PaymentTable=({payments, allPayment, slug, deliveryEnabled = false, servic
           const feeSummary = [
             ...(deliveryEnabled ? [`Delivery fees: ${formatReportCurrency(paymentStats.delivery).replace(/₦/g, 'NGN ')}`] : []),
             ...(serviceChargeEnabled ? [`Service charges: ${formatReportCurrency(paymentStats.serviceCharge).replace(/₦/g, 'NGN ')}`] : []),
+            ...(showDiscount ? [`Discounts: ${formatReportCurrency(paymentStats.discount).replace(/₦/g, 'NGN ')}`] : []),
           ];
           const feeSummaryLines = feeSummary.length
             ? document.splitTextToSize(feeSummary.join(' | '), pageWidth - 24)
@@ -484,6 +517,9 @@ const PaymentTable=({payments, allPayment, slug, deliveryEnabled = false, servic
                 : []),
               ...(serviceChargeEnabled
                 ? [formatReportCurrency(payment.serviceChargeCost).replace(/₦/g, 'NGN ')]
+                : []),
+              ...(showDiscount
+                ? [formatReportCurrency(payment.discountCost).replace(/₦/g, 'NGN ')]
                 : []),
             ]),
             startY: tableStartY,
@@ -516,6 +552,7 @@ const PaymentTable=({payments, allPayment, slug, deliveryEnabled = false, servic
               9: { cellWidth: 19 },
               ...(deliveryEnabled ? { 10: { cellWidth: 20, halign: 'right' } } : {}),
               ...(serviceChargeEnabled ? { [deliveryEnabled ? 11 : 10]: { cellWidth: 20, halign: 'right' } } : {}),
+              ...(showDiscount ? { [10 + Number(deliveryEnabled) + Number(serviceChargeEnabled)]: { cellWidth: 20, halign: 'right' } } : {}),
             },
             didDrawPage: (page) => {
               const pageHeight = document.internal.pageSize.getHeight();
@@ -775,6 +812,15 @@ return(
             <p className="break-words text-lg font-bold leading-tight tabular-nums text-violet-700 dark:text-violet-200 [overflow-wrap:anywhere]">{currencyFormat(paymentStats.serviceCharge)}</p>
           </div>
         )}
+        {showDiscount && (
+          <div className="min-w-0 rounded-lg border border-emerald-200 bg-gradient-to-br from-emerald-50 to-emerald-100 p-3 dark:border-emerald-800 dark:from-emerald-950/60 dark:to-emerald-900/40">
+            <div className="flex items-center gap-2 mb-1">
+              <DollarSign className="w-4 h-4 text-emerald-600 dark:text-emerald-300" />
+              <p className="text-xs text-gray-600 dark:text-slate-300">Discounts</p>
+            </div>
+            <p className="break-words text-lg font-bold leading-tight tabular-nums text-emerald-700 dark:text-emerald-200 [overflow-wrap:anywhere]">{currencyFormat(paymentStats.discount)}</p>
+          </div>
+        )}
         <div className="min-w-0 rounded-lg border border-gray-300 bg-gradient-to-br from-gray-50 to-gray-100 p-3 dark:border-slate-700 dark:from-slate-800 dark:to-slate-900">
           <div className="flex items-center gap-2 mb-1">
             <Receipt className="w-4 h-4 text-gray-600 dark:text-slate-300" />
@@ -880,6 +926,11 @@ return(
                         {serviceChargeEnabled && Number(payment.serviceChargeCost || 0) > 0 && (
                           <span className="text-xs text-violet-700">
                             Service charge: {currencyFormat(payment.serviceChargeCost)}
+                          </span>
+                        )}
+                        {Number(payment.discountCost || 0) > 0 && (
+                          <span className="text-xs font-medium text-emerald-700">
+                            Discount: -{currencyFormat(payment.discountCost)}
                           </span>
                         )}
                         {payment.change > 0 && (

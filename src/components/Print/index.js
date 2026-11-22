@@ -107,6 +107,12 @@ const PrintPage = ({ cart, payments, deliveryEnabled = false, serviceChargeEnabl
 
         {/* Totals */}
         <div style={{ fontSize: '12px', marginBottom: '10px' }}>
+          {Number(order?.discountCost || 0) > 0 && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', color: '#047857' }}>
+              <span>DISCOUNT:</span>
+              <span>-{currencyFormat(order.discountCost)}</span>
+            </div>
+          )}
           {deliveryEnabled && Number(order?.deliveryCost || 0) > 0 && (
             <div style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0' }}>
               <span>DELIVERY:</span>

@@ -106,7 +106,7 @@ export default async function EodPage({ params }) {
   }
 
   const eodData = await getEodData(slug);
-  const storeSettings = await StoreSettings.findOne({ slug }).select('deliveryEnabled serviceChargeEnabled').lean();
+  const storeSettings = await StoreSettings.findOne({ slug }).select('deliveryEnabled serviceChargeEnabled discountEnabled').lean();
 
   if (!eodData) {
     return (
@@ -119,5 +119,5 @@ export default async function EodPage({ params }) {
     );
   }
 
-  return <EodDisplay eodData={eodData} slug={slug} deliveryEnabled={storeSettings?.deliveryEnabled === true} serviceChargeEnabled={storeSettings?.serviceChargeEnabled === true} />;
+  return <EodDisplay eodData={eodData} slug={slug} deliveryEnabled={storeSettings?.deliveryEnabled === true} serviceChargeEnabled={storeSettings?.serviceChargeEnabled === true} discountEnabled={storeSettings?.discountEnabled === true} />;
 }

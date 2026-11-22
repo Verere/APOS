@@ -95,6 +95,7 @@ export default async function EodPage({ params }) {
   let eodData = null;
   let deliveryEnabled = false;
   let serviceChargeEnabled = false;
+  let discountEnabled = false;
 
   try {
     await connectDB();
@@ -102,9 +103,10 @@ export default async function EodPage({ params }) {
     if (!store) {
       redirect('/dashboard');
     }
-    const storeSettings = await StoreSettings.findOne({ slug }).select('deliveryEnabled serviceChargeEnabled').lean();
+    const storeSettings = await StoreSettings.findOne({ slug }).select('deliveryEnabled serviceChargeEnabled discountEnabled').lean();
     deliveryEnabled = storeSettings?.deliveryEnabled === true;
     serviceChargeEnabled = storeSettings?.serviceChargeEnabled === true;
+    discountEnabled = storeSettings?.discountEnabled === true;
 
     const membership = await StoreMembership.findOne({
       userId: session.user.id,
@@ -151,7 +153,7 @@ export default async function EodPage({ params }) {
   return (
     <>
       <TopBar />
-      <EodDisplay eodData={eodData} slug={slug} deliveryEnabled={deliveryEnabled} serviceChargeEnabled={serviceChargeEnabled} />
+      <EodDisplay eodData={eodData} slug={slug} deliveryEnabled={deliveryEnabled} serviceChargeEnabled={serviceChargeEnabled} discountEnabled={discountEnabled} />
     </>
   );
 }

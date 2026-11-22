@@ -221,14 +221,16 @@ export function summarizeEod({
   const saleOrders = (orders || []).filter((order) => !order?.isCancelled && String(order?.transactionType || 'STANDARD').toUpperCase() !== 'COMPLIMENTARY');
   const complimentaryOrders = (orders || []).filter((order) => String(order?.transactionType || '').toUpperCase() === 'COMPLIMENTARY');
 
-  const revenue = saleOrders.reduce((sum, order) => sum + getProductSalesAmount(order), 0);
+  const grossProductSales = saleOrders.reduce((sum, order) => sum + getProductSalesAmount(order), 0);
+  const totalDiscount = saleOrders.reduce((sum, order) => sum + toNumber(order?.discountCost, 0), 0);
+  const revenue = Math.max(0, grossProductSales - totalDiscount);
   const totalDelivery = saleOrders.reduce((sum, order) => sum + toNumber(order?.deliveryCost, 0), 0);
   const totalServiceCharge = saleOrders.reduce((sum, order) => sum + toNumber(order?.serviceChargeCost, 0), 0);
   const complimentary = complimentaryOrders.reduce((sum, order) => sum + toNumber(order?.amount, 0), 0);
   const refundsTotal = (walletTransactions || []).filter((transaction) => String(transaction?.type || '').toUpperCase() === 'REFUND').reduce((sum, item) => sum + toNumber(item?.amount, 0), 0)
     + (Array.isArray(payments) ? payments.filter((payment) => String(payment?.status || '').toUpperCase() === 'REFUNDED').reduce((sum, item) => sum + toNumber(item?.amountPaid || item?.orderAmount || 0, 0), 0) : 0);
   const netSales = Math.max(0, revenue - refundsTotal);
-  const grossProfit = saleOrders.reduce((sum, order) => sum + toNumber(order?.profit, 0), 0);
+  const grossProfit = saleOrders.reduce((sum, order) => sum + toNumber(order?.profit, 0), 0) - totalDiscount;
   const costOfGoodsSold = Math.max(0, revenue - grossProfit);
   const totalExpenses = includedExpenses.reduce((sum, expense) => sum + toNumber(expense?.amount, 0), 0);
   const netProfit = grossProfit - totalExpenses;
@@ -352,6 +354,8 @@ export function summarizeEod({
 
   const totals = {
     totalRevenue: revenue,
+    grossProductSales,
+    totalDiscount,
     totalDelivery,
     totalServiceCharge,
     complementary: complimentary,
@@ -380,6 +384,8 @@ export function summarizeEod({
     date,
     businessSummary: {
       revenue,
+      grossProductSales,
+      totalDiscount,
       totalDelivery,
       totalServiceCharge,
       complementary: complimentary,

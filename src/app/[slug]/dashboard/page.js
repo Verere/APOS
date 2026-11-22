@@ -24,13 +24,28 @@ const DashBoardPage = async ({ params, searchParams }) => {
   const { slug } = await params
   const resolvedSearchParams = await searchParams
   const monthParam = resolvedSearchParams?.month
+  const dateParam = resolvedSearchParams?.date
 
   const isValidMonthParam = typeof monthParam === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam)
-  const selectedMonthDate = isValidMonthParam ? new Date(`${monthParam}-01T00:00:00`) : new Date()
+  const isValidDateParam = typeof dateParam === 'string' && (() => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateParam)) return false
+    const [year, month, day] = dateParam.split('-').map(Number)
+    const parsedDate = new Date(year, month - 1, day)
+    return parsedDate.getFullYear() === year && parsedDate.getMonth() === month - 1 && parsedDate.getDate() === day
+  })()
+  const filterMode = isValidMonthParam ? 'month' : 'date'
+  const today = new Date()
+  const todayValue = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+  const selectedDate = isValidDateParam ? dateParam : todayValue
+  const selectedDateValue = new Date(`${selectedDate}T00:00:00`)
+  const selectedMonth = isValidMonthParam ? monthParam : selectedDate.slice(0, 7)
+  const selectedMonthDate = new Date(`${selectedMonth}-01T00:00:00`)
   const selectedYear = selectedMonthDate.getFullYear()
   const selectedMonthIndex = selectedMonthDate.getMonth()
-  const selectedMonth = `${selectedYear}-${String(selectedMonthIndex + 1).padStart(2, '0')}`
   const selectedMonthLabel = selectedMonthDate.toLocaleString('en-US', { month: 'long', year: 'numeric' })
+  const selectedPeriodLabel = filterMode === 'month'
+    ? selectedMonthLabel
+    : selectedDateValue.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
 
   // Check store membership and role
   await connectDB()
@@ -38,7 +53,7 @@ const DashBoardPage = async ({ params, searchParams }) => {
   if (!store) {
     redirect('/dashboard')
   }
-  const storeSettings = await StoreSettings.findOne({ slug }).select('deliveryEnabled serviceChargeEnabled').lean()
+  const storeSettings = await StoreSettings.findOne({ slug }).select('deliveryEnabled serviceChargeEnabled discountEnabled').lean()
   const deliveryEnabled = storeSettings?.deliveryEnabled === true
 
   const membership = await StoreMembership.findOne({
@@ -125,20 +140,22 @@ const DashBoardPage = async ({ params, searchParams }) => {
   const users = await fetchAllstoreMembers(slug) || []
   const products = await fetchProducts(slug) || []
 
-  // Fetch expenses for the selected month
-  const startOfMonth = new Date(selectedYear, selectedMonthIndex, 1)
-  const endOfMonth = new Date(selectedYear, selectedMonthIndex + 1, 0, 23, 59, 59, 999)
+  const periodStart = filterMode === 'month'
+    ? new Date(selectedYear, selectedMonthIndex, 1)
+    : new Date(selectedDateValue.getFullYear(), selectedDateValue.getMonth(), selectedDateValue.getDate())
+  const periodEnd = filterMode === 'month'
+    ? new Date(selectedYear, selectedMonthIndex + 1, 0, 23, 59, 59, 999)
+    : new Date(selectedDateValue.getFullYear(), selectedDateValue.getMonth(), selectedDateValue.getDate(), 23, 59, 59, 999)
   
-  // Query expenses for current month using storeId and bDate format
-  const monthExpenses = await Expense.find({
+  const periodExpenses = await Expense.find({
     storeId: store._id,
     slug: slug,
     isCancelled: false,
     status: { $ne: 'rejected' },
-    createdAt: { $gte: startOfMonth, $lte: endOfMonth }
+    createdAt: { $gte: periodStart, $lte: periodEnd }
   }).lean()
   
-  const totalExpenses = monthExpenses.reduce((sum, expense) => sum + (expense.amount || 0), 0)
+  const totalExpenses = periodExpenses.reduce((sum, expense) => sum + (expense.amount || 0), 0)
 
   // Aggregate total wallet balance across all store customers
   const walletAgg = await Customer.aggregate([
@@ -146,21 +163,19 @@ const DashBoardPage = async ({ params, searchParams }) => {
     { $group: { _id: null, total: { $sum: '$walletBalance' } } }
   ])
   const totalWalletBalance = walletAgg[0]?.total || 0
-  console.log('Total Monthly Expenses:', totalExpenses, 'from', monthExpenses.length, 'expenses')
+  console.log('Total expenses for selected period:', totalExpenses, 'from', periodExpenses.length, 'expenses')
 
   // Debug logging
   console.log('Total orders fetched:', orders.length)
-  console.log('Start of month:', startOfMonth)
-  console.log('End of month:', endOfMonth)
+  console.log('Selected period:', periodStart, periodEnd)
   
-  // Filter orders for current month
-  const monthlyOrders = Array.isArray(orders) 
+  const filteredOrders = Array.isArray(orders) 
     ? orders.filter(order => {
         if (!order.createdAt) return false
         const orderDate = new Date(order.createdAt)
-        const isInRange = orderDate >= startOfMonth && orderDate <= endOfMonth
+        const isInRange = orderDate >= periodStart && orderDate <= periodEnd
         if (isInRange) {
-          console.log('Monthly order found:', {
+          console.log('Order found in selected period:', {
             date: orderDate,
             amount: getProductSalesAmount(order)
           })
@@ -169,17 +184,22 @@ const DashBoardPage = async ({ params, searchParams }) => {
       })
     : []
 
-  console.log('Monthly orders count:', monthlyOrders.length)
+  console.log('Orders in selected period:', filteredOrders.length)
 
-  const totalRevenue = monthlyOrders.reduce((sum, order) => sum + getProductSalesAmount(order), 0)
+  const grossProductSales = filteredOrders.reduce((sum, order) => sum + getProductSalesAmount(order), 0)
+  const totalDiscount = filteredOrders.reduce((sum, order) => {
+    if (order.isCancelled || String(order.transactionType || '').toUpperCase() === 'COMPLIMENTARY') return sum
+    return sum + Math.max(0, Number(order.discountCost) || 0)
+  }, 0)
+  const totalRevenue = Math.max(0, grossProductSales - totalDiscount)
 
   const totalDelivery = deliveryEnabled
-    ? monthlyOrders.reduce((sum, order) => {
+    ? filteredOrders.reduce((sum, order) => {
         if (order.isCancelled || String(order.transactionType || '').toUpperCase() === 'COMPLIMENTARY') return sum
         return sum + Math.max(0, Number(order.deliveryCost) || 0)
       }, 0)
     : 0
-  const totalServiceCharge = monthlyOrders.reduce((sum, order) => {
+  const totalServiceCharge = filteredOrders.reduce((sum, order) => {
     if (order.isCancelled || String(order.transactionType || '').toUpperCase() === 'COMPLIMENTARY') return sum
     return sum + (Number(order.serviceChargeCost) || 0)
   }, 0)
@@ -187,7 +207,7 @@ const DashBoardPage = async ({ params, searchParams }) => {
   console.log('Total Revenue:', totalRevenue)
   
   // Calculate total profit from stored profit in orders
-  const totalProfit = monthlyOrders.reduce((sum, order) => {
+  const totalProfit = filteredOrders.reduce((sum, order) => {
     // Use stored profit field if available, otherwise calculate from items
     if (order.profit !== undefined && order.profit !== null) {
       return sum + order.profit
@@ -211,56 +231,68 @@ const DashBoardPage = async ({ params, searchParams }) => {
     
     return sum + orderProfit
   }, 0)
+  const discountedTotalProfit = totalProfit - totalDiscount
   
   console.log('Total Profit:', totalProfit)
   
-  // Calculate monthly orders count (not all time)
-  const totalOrders = monthlyOrders.length
+  const totalOrders = filteredOrders.length
 
   const stats = {
     totalRevenue,
+    totalDiscount,
     totalDelivery,
     totalServiceCharge,
     totalOrders,
-    totalProfit,
+    totalProfit: discountedTotalProfit,
     totalExpenses,
     totalWalletBalance,
     totalUsers: Array.isArray(users) ? users.length : 0,
     totalProducts: Array.isArray(products) ? products.length : 0,
   }
 
-  // Prepare daily sales data for chart (selected month)
+  // Prepare sales data for the selected period.
   const dailySalesData = []
-  const daysInMonth = endOfMonth.getDate()
+  const daysInMonth = filterMode === 'month'
+    ? periodEnd.getDate()
+    : selectedDateValue.getDate()
   
-  for (let day = 1; day <= daysInMonth; day++) {
-    const dayOrders = monthlyOrders.filter(order => {
+  const firstDay = filterMode === 'month' ? 1 : selectedDateValue.getDate()
+  for (let day = firstDay; day <= daysInMonth; day++) {
+    const dayOrders = filteredOrders.filter(order => {
       const orderDate = new Date(order.createdAt)
       return orderDate.getDate() === day
     })
     
     const dayRevenue = dayOrders.reduce((sum, order) => {
-      return sum + getProductSalesAmount(order)
+      const discount = order.isCancelled || String(order.transactionType || '').toUpperCase() === 'COMPLIMENTARY'
+        ? 0
+        : Math.max(0, Number(order.discountCost) || 0)
+      return sum + Math.max(0, getProductSalesAmount(order) - discount)
     }, 0)
     
     dailySalesData.push({
       day: day.toString(),
-      date: `${day}/${selectedMonthIndex + 1}`,
+      date: filterMode === 'month'
+        ? `${day}/${selectedMonthIndex + 1}`
+        : selectedDateValue.toLocaleDateString('en-US'),
       revenue: dayRevenue,
       orders: dayOrders.length
     })
   }
 
-  // Get recent orders (last 5) from selected month
-  const recentOrders = Array.isArray(monthlyOrders)
-    ? monthlyOrders
+  const recentOrders = Array.isArray(filteredOrders)
+    ? filteredOrders
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)) // Sort by date, newest first
     .slice(0, 5) // Take first 5 (most recent)
     .map(order => ({
       id: order._id.toString(),
       customer: order.customerName || order.orderName || 'Walk-in-Customer',
       date: new Date(order.createdAt).toLocaleDateString(),
-      amount: getProductSalesAmount(order),
+      amount: Math.max(0, getProductSalesAmount(order) - (
+        order.isCancelled || String(order.transactionType || '').toUpperCase() === 'COMPLIMENTARY'
+          ? 0
+          : Math.max(0, Number(order.discountCost) || 0)
+      )),
       status: order.status || 'pending',
     }))
 :[]
@@ -273,8 +305,12 @@ const DashBoardPage = async ({ params, searchParams }) => {
       salesData={dailySalesData}
       selectedMonth={selectedMonth}
       selectedMonthLabel={selectedMonthLabel}
+      filterMode={filterMode}
+      selectedDate={selectedDate}
+      selectedPeriodLabel={selectedPeriodLabel}
       deliveryEnabled={deliveryEnabled}
       serviceChargeEnabled={storeSettings?.serviceChargeEnabled === true}
+      discountEnabled={storeSettings?.discountEnabled === true}
     />
   )
 }

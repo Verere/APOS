@@ -91,6 +91,7 @@ export default function SettingsPageClient({ slug, user }) {
     enableBusinessDate: false,
     deliveryEnabled: false,
     serviceChargeEnabled: false,
+    discountEnabled: false,
     otherPaymentMethods: [],
     bankNames: [],
     referrerBonusPercentage: 0,
@@ -1242,6 +1243,29 @@ export default function SettingsPageClient({ slug, user }) {
                 className="sr-only peer"
               />
               <div className="w-14 h-8 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-violet-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[4px] after:left-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-violet-600"></div>
+            </div>
+          </label>
+        </div>
+
+        <div className="bg-white border-2 border-gray-200 rounded-xl p-6 hover:border-emerald-300 transition-colors">
+          <label className="flex items-center justify-between cursor-pointer">
+            <div className="flex items-center gap-4">
+              <div className="bg-emerald-50 p-3 rounded-lg">
+                <Tag className="w-6 h-6 text-emerald-600" />
+              </div>
+              <div>
+                <div className="font-semibold text-gray-900">Enable Discounts at Checkout</div>
+                <div className="text-sm text-gray-500">Allow cashiers to apply a fixed or percentage discount to each sale.</div>
+              </div>
+            </div>
+            <div className="relative">
+              <input
+                type="checkbox"
+                checked={formData.discountEnabled}
+                onChange={(e) => handleInputChange('discountEnabled', e.target.checked)}
+                className="sr-only peer"
+              />
+              <div className="w-14 h-8 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-emerald-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[4px] after:left-[4px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-emerald-600"></div>
             </div>
           </label>
         </div>

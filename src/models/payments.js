@@ -105,6 +105,11 @@ const PaymentSchema = new mongoose.Schema({
     default: 0,
     min: 0
   },
+  discountCost: {
+    type: Number,
+    default: 0,
+    min: 0
+  },
   amountPaid: {
     type: Number,
     required: true,

@@ -59,6 +59,22 @@ test('service charges are totaled separately and excluded from product revenue',
   assert.equal(summary.totalServiceCharge, 400);
 });
 
+test('discounts reduce revenue and profit while remaining separately reportable', () => {
+  const summary = summarizeEod({
+    orders: [
+      { amount: 1000, totalAmount: 900, discountCost: 100, profit: 300 },
+      { amount: 500, totalAmount: 400, discountCost: 100, profit: 200, isCancelled: true },
+    ],
+  });
+
+  assert.equal(summary.businessSummary.grossProductSales, 1000);
+  assert.equal(summary.businessSummary.totalDiscount, 100);
+  assert.equal(summary.businessSummary.revenue, 900);
+  assert.equal(summary.businessSummary.grossProfit, 200);
+  assert.equal(summary.businessSummary.cogs, 700);
+  assert.equal(summary.totalDiscount, 100);
+});
+
 test('credit sales and debt collections stay separate from sales revenue', () => {
   const summary = summarizeEod({
     orders: [{ amount: 2500, profit: 700 }],

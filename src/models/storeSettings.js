@@ -59,6 +59,10 @@ const StoreSettingsSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  discountEnabled: {
+    type: Boolean,
+    default: false
+  },
   otherPaymentMethods: {
     type: [String],
     default: []

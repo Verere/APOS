@@ -10,7 +10,7 @@ const Orders = async({params})=>{
    const orders = Array.isArray(result?.orders) ? result.orders : []
    const storeSettings = result?.serverUnavailable
      ? null
-     : await StoreSettings.findOne({ slug }).select('deliveryEnabled serviceChargeEnabled').lean()
+     : await StoreSettings.findOne({ slug }).select('deliveryEnabled serviceChargeEnabled discountEnabled').lean()
        
 
     return(
@@ -20,6 +20,7 @@ const Orders = async({params})=>{
        slug={slug}
        deliveryEnabled={storeSettings?.deliveryEnabled === true}
        serviceChargeEnabled={storeSettings?.serviceChargeEnabled === true}
+       discountEnabled={storeSettings?.discountEnabled === true}
       
        />
         </>

@@ -13,7 +13,7 @@ const Orders = async({params})=>{
     const serverErrorMessage = String(result?.serverErrorMessage || '')
     const storeSettings = serverUnavailable
       ? null
-      : await StoreSettings.findOne({ slug }).select('deliveryEnabled serviceChargeEnabled').lean()
+      : await StoreSettings.findOne({ slug }).select('deliveryEnabled serviceChargeEnabled discountEnabled').lean()
        
 
     return(
@@ -26,6 +26,7 @@ const Orders = async({params})=>{
          serverErrorMessage={serverErrorMessage}
          deliveryEnabled={storeSettings?.deliveryEnabled === true}
          serviceChargeEnabled={storeSettings?.serviceChargeEnabled === true}
+         discountEnabled={storeSettings?.discountEnabled === true}
       
        />
         </>

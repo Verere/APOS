@@ -16,6 +16,7 @@ import {
   ArrowDownCircle,
   CheckCircle,
   Truck,
+  Tag,
 } from "lucide-react";
 import { currencyFormat } from "@/utils/currency";
 import { useRef } from "react";
@@ -23,7 +24,7 @@ import { useReactToPrint } from "react-to-print";
 
 const safeNumber = (value) => Number(value || 0);
 
-export default function EodDisplay({ eodData, slug, deliveryEnabled = false, serviceChargeEnabled = false }) {
+export default function EodDisplay({ eodData, slug, deliveryEnabled = false, serviceChargeEnabled = false, discountEnabled = false }) {
   const printRef = useRef(null);
   const summary = eodData?.businessSummary || eodData || {};
   const settlement = eodData?.settlement || {};
@@ -33,6 +34,8 @@ export default function EodDisplay({ eodData, slug, deliveryEnabled = false, ser
   const wallet = eodData?.wallet || { summary: { salesUsingWallet: 0, topUpsReceived: 0, refundsIssued: 0, openingDepositBalance: 0 }, activity: [] };
   const attentionRequired = eodData?.attentionRequired || [];
   const statusLabel = eodData?.status || "✅ EOD Balanced";
+  const totalDiscount = summary.totalDiscount ?? eodData?.totalDiscount ?? 0;
+  const showDiscount = discountEnabled || totalDiscount > 0;
 
   const handlePrint = useReactToPrint({
     contentRef: printRef,
@@ -43,6 +46,7 @@ export default function EodDisplay({ eodData, slug, deliveryEnabled = false, ser
     { label: "Revenue", value: summary.revenue ?? eodData?.totalRevenue ?? 0, tone: "green", icon: TrendingUp },
     ...(deliveryEnabled ? [{ label: "Delivery Fees", value: summary.totalDelivery ?? eodData?.totalDelivery ?? 0, tone: "cyan", icon: Truck }] : []),
     ...(serviceChargeEnabled ? [{ label: "Service Charges", value: summary.totalServiceCharge ?? eodData?.totalServiceCharge ?? 0, tone: "violet", icon: DollarSign }] : []),
+    ...(showDiscount ? [{ label: "Discounts", value: totalDiscount, tone: "amber", icon: Tag }] : []),
     { label: "Gross Profit", value: summary.grossProfit ?? eodData?.totalProfit ?? 0, tone: "indigo", icon: TrendingUp },
     { label: "Net Profit", value: summary.netProfit ?? 0, tone: "emerald", icon: CheckCircle },
     { label: "Money Received", value: settlement?.moneyReceivedToday?.amount ?? eodData?.totalPayment ?? 0, tone: "cyan", icon: DollarSign },
@@ -105,6 +109,7 @@ export default function EodDisplay({ eodData, slug, deliveryEnabled = false, ser
                 cyan: 'border-cyan-200 bg-cyan-50 dark:border-cyan-800 dark:bg-cyan-950/40',
                 violet: 'border-violet-200 bg-violet-50 dark:border-violet-800 dark:bg-violet-950/40',
                 amber: 'border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40',
+                amber: 'border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/40',
                 red: 'border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-950/40'
               }[card.tone] || 'border-slate-200 bg-white';
 
@@ -132,6 +137,7 @@ export default function EodDisplay({ eodData, slug, deliveryEnabled = false, ser
                 ['Revenue', summary.revenue ?? eodData?.totalRevenue ?? 0],
                 ...(deliveryEnabled ? [['Delivery Fees', summary.totalDelivery ?? eodData?.totalDelivery ?? 0]] : []),
                 ...(serviceChargeEnabled ? [['Service Charges', summary.totalServiceCharge ?? eodData?.totalServiceCharge ?? 0]] : []),
+                ...(showDiscount ? [['Discounts', totalDiscount]] : []),
                 ['Complementary', summary.complementary ?? 0],
                 ['Returns / Refunds', summary.returnsRefunds ?? 0],
                 ['Net Sales', summary.netSales ?? 0],

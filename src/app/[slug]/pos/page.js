@@ -33,6 +33,7 @@ const Pos = async({params, searchParams})=>{
           enableBusinessDate: false,
           deliveryEnabled: false,
           serviceChargeEnabled: false,
+          discountEnabled: false,
           otherPaymentMethods: [],
           bankNames: [],
           referrerBonusPercentage: 0,
@@ -69,6 +70,7 @@ const Pos = async({params, searchParams})=>{
               enableBusinessDate: false,
               deliveryEnabled: false,
               serviceChargeEnabled: false,
+              discountEnabled: false,
               otherPaymentMethods: [],
               bankNames: [],
               referrerBonusPercentage: 0,
@@ -126,6 +128,7 @@ const Pos = async({params, searchParams})=>{
                  enableBusinessDate={settings?.enableBusinessDate ?? false}
                  deliveryEnabled={serverUnavailable ? false : (settings?.deliveryEnabled ?? false)}
                  serviceChargeEnabled={serverUnavailable ? false : (settings?.serviceChargeEnabled ?? false)}
+                 discountEnabled={serverUnavailable ? false : (settings?.discountEnabled ?? false)}
                  otherPaymentMethods={Array.isArray(settings?.otherPaymentMethods) ? settings.otherPaymentMethods : []}
                  bankNames={Array.isArray(settings?.bankNames) ? settings.bankNames : []}
                  referrerBonusPercentage={settings?.referrerBonusPercentage ?? 0}

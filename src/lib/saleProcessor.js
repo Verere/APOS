@@ -48,6 +48,9 @@ export async function processSale({
   deliveryCost,
   serviceChargeEnabled,
   serviceChargeCost,
+  discountEnabled,
+  discountCost,
+  discountType,
   submissionId,
   transactionId,
   deviceId,
@@ -124,6 +127,7 @@ export async function processSale({
         const totalOrderAmount = complimentarySale ? 0 : computedOrderAmount
         let deliveryAmount = 0
         let serviceChargeAmount = 0
+        let discountAmount = 0
         if (!complimentarySale && (deliveryEnabled === 'true' || deliveryEnabled === true) && storeSettings?.deliveryEnabled) {
           if (customerId) {
             const deliveryCustomer = await Customer.findOne({ _id: customerId, storeId: store._id, isDeleted: false }).session(databaseSession).lean()
@@ -143,7 +147,17 @@ export async function processSale({
             throw Object.assign(new Error('Service charge must be a non-negative number'), { code: 'BAD_SERVICE_CHARGE' })
           }
         }
-        const finalOrderAmount = totalOrderAmount + deliveryAmount + serviceChargeAmount
+        if (!complimentarySale && (discountEnabled === 'true' || discountEnabled === true)) {
+          if (!storeSettings?.discountEnabled) {
+            throw Object.assign(new Error('Discount is disabled in store settings'), { code: 'BAD_DISCOUNT' })
+          }
+          const parsedDiscount = Number(discountCost || 0)
+          if (!Number.isFinite(parsedDiscount) || parsedDiscount < 0) {
+            throw Object.assign(new Error('Discount must be a non-negative number'), { code: 'BAD_DISCOUNT' })
+          }
+          discountAmount = Math.min(totalOrderAmount, parsedDiscount)
+        }
+        const finalOrderAmount = Math.max(0, totalOrderAmount - discountAmount + deliveryAmount + serviceChargeAmount)
         const totalOrderProfit = complimentarySale ? 0 : computedOrderProfit
         const paid = Number(amountPaid || 0)
         const walletAmount = complimentarySale ? 0 : Number(walletPaid || 0)
@@ -185,6 +199,8 @@ export async function processSale({
         newOrder.totalAmount = finalOrderAmount
         newOrder.deliveryCost = deliveryAmount
         newOrder.serviceChargeCost = serviceChargeAmount
+        newOrder.discountCost = discountAmount
+        newOrder.discountType = discountType === 'PERCENT' ? 'PERCENT' : 'FIXED'
         newOrder.profit = totalOrderProfit
         newOrder.status = 'Completed'
         newOrder.isCompleted = true
@@ -262,6 +278,7 @@ export async function processSale({
           orderAmount: finalOrderAmount,
           deliveryCost: deliveryAmount,
           serviceChargeCost: serviceChargeAmount,
+          discountCost: discountAmount,
           amountPaid: complimentarySale ? 0 : Number(amountPaid || 0),
           balance: complimentarySale ? 0 : 0,
           change: complimentarySale ? 0 : Math.max(0, Number(amountPaid || 0) - finalOrderAmount),

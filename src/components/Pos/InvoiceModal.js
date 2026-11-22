@@ -121,6 +121,7 @@ export default function InvoiceModal({ isOpen, onClose, invoiceData, storeInfo, 
           <div class="section">
             ${deliveryEnabled && Number(invoiceData.deliveryCost || 0) > 0 ? `<div class="row"><strong>Delivery:</strong><span>${currencyFormat(invoiceData.deliveryCost)}</span></div>` : ''}
             ${serviceChargeEnabled && Number(invoiceData.serviceChargeCost || 0) > 0 ? `<div class="row"><strong>Service charge:</strong><span>${currencyFormat(invoiceData.serviceChargeCost)}</span></div>` : ''}
+            ${Number(invoiceData.discountCost || 0) > 0 ? `<div class="row"><strong>Discount:</strong><span>-${currencyFormat(invoiceData.discountCost)}</span></div>` : ''}
             <div class="row"><strong>Total Amount:</strong><span>${currencyFormat(invoiceData.totalAmount || 0)}</span></div>
             <div class="row"><strong>Amount Paid:</strong><span>${currencyFormat(invoiceData.paymentAmount || 0)}</span></div>
             ${showOutstandingBalanceOnReceipt ? `<div class="row"><strong>Outstanding Balance:</strong><span>${currencyFormat(invoiceBalances.outstandingBalance)}</span></div>` : ''}
@@ -238,7 +239,7 @@ ${invoiceData.items?.map((item, i) =>
 ).join('\n')}
 
 ━━━━━━━━━━━━━━━━━━━━
-${deliveryEnabled && Number(invoiceData.deliveryCost || 0) > 0 ? `*Delivery:* ${currencyFormat(invoiceData.deliveryCost)}\n` : ''}${serviceChargeEnabled && Number(invoiceData.serviceChargeCost || 0) > 0 ? `*Service charge:* ${currencyFormat(invoiceData.serviceChargeCost)}\n` : ''}*Total Amount:* ${currencyFormat(invoiceData.totalAmount)}
+${deliveryEnabled && Number(invoiceData.deliveryCost || 0) > 0 ? `*Delivery:* ${currencyFormat(invoiceData.deliveryCost)}\n` : ''}${serviceChargeEnabled && Number(invoiceData.serviceChargeCost || 0) > 0 ? `*Service charge:* ${currencyFormat(invoiceData.serviceChargeCost)}\n` : ''}${Number(invoiceData.discountCost || 0) > 0 ? `*Discount:* -${currencyFormat(invoiceData.discountCost)}\n` : ''}*Total Amount:* ${currencyFormat(invoiceData.totalAmount)}
 *Amount Paid:* ${currencyFormat(invoiceData.paymentAmount || 0)}
 *Balance Due:* ${currencyFormat(invoiceData.creditAmount || invoiceData.totalAmount)}
   ${showOutstandingBalanceOnReceipt ? `*Outstanding Balance:* ${currencyFormat(outstandingBalance)}` : ''}
@@ -390,6 +391,12 @@ powered by:  www.marketbook.app
                         <td className="p-3 text-right text-base text-gray-900">{currencyFormat(invoiceData.serviceChargeCost)}</td>
                       </tr>
                     )}
+                    {Number(invoiceData.discountCost || 0) > 0 && (
+                      <tr className="bg-gradient-to-r from-emerald-50 to-emerald-100 font-bold">
+                        <td colSpan="3" className="p-3 text-right text-sm text-gray-700">DISCOUNT:</td>
+                        <td className="p-3 text-right text-base text-emerald-700">-{currencyFormat(invoiceData.discountCost)}</td>
+                      </tr>
+                    )}
                     <tr className="bg-gradient-to-r from-gray-50 to-gray-100 font-bold border-t-2 border-gray-300">
                       <td colSpan="3" className="p-3 text-right text-sm text-gray-700">TOTAL AMOUNT:</td>
                       <td className="p-3 text-right text-base text-gray-900">{currencyFormat(invoiceData.totalAmount)}</td>
@@ -441,6 +448,12 @@ powered by:  www.marketbook.app
                     <div className="flex justify-between items-center p-3 bg-violet-50 rounded-lg">
                       <span className="font-semibold text-gray-700 text-sm">Service charge:</span>
                       <span className="font-bold text-gray-900 text-lg">{currencyFormat(invoiceData.serviceChargeCost)}</span>
+                    </div>
+                  )}
+                  {Number(invoiceData.discountCost || 0) > 0 && (
+                    <div className="flex justify-between items-center p-3 bg-emerald-50 rounded-lg">
+                      <span className="font-semibold text-gray-700 text-sm">Discount:</span>
+                      <span className="font-bold text-emerald-700 text-lg">-{currencyFormat(invoiceData.discountCost)}</span>
                     </div>
                   )}
                   <div className="flex justify-between items-center p-3 bg-gradient-to-r from-gray-50 to-gray-100 rounded-lg">

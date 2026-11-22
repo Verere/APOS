@@ -23,7 +23,7 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const { slug, customerId, cartItems, bDate, paymentAmount = 0, paymentMethod = 'CASH', otherPaymentMethod, bankName, reference, deliveryEnabled = false, deliveryCost = 0, serviceChargeEnabled = false, serviceChargeCost = 0, allowDecimalQuantity = false } = await req.json()
+    const { slug, customerId, cartItems, bDate, paymentAmount = 0, paymentMethod = 'CASH', otherPaymentMethod, bankName, reference, deliveryEnabled = false, deliveryCost = 0, serviceChargeEnabled = false, serviceChargeCost = 0, discountEnabled = false, discountCost = 0, discountType = 'FIXED', allowDecimalQuantity = false } = await req.json()
     const normalizedPaymentAmount = Number(paymentAmount || 0)
 
     if (!slug || !customerId || !cartItems || !cartItems.length) {
@@ -78,6 +78,16 @@ export async function POST(req) {
         return NextResponse.json({ error: 'Service charge must be a non-negative number' }, { status: 400 })
       }
     }
+    let discountAmount = 0
+    if ((discountEnabled === true || discountEnabled === 'true')) {
+      if (!settings?.discountEnabled) {
+        return NextResponse.json({ error: 'Discount is disabled in store settings' }, { status: 400 })
+      }
+      discountAmount = Number(discountCost || 0)
+      if (!Number.isFinite(discountAmount) || discountAmount < 0) {
+        return NextResponse.json({ error: 'Discount must be a non-negative number' }, { status: 400 })
+      }
+    }
     if (paymentMethod === 'OTHER' && !(settings?.otherPaymentMethods || []).includes(String(otherPaymentMethod || '').trim())) return NextResponse.json({ error: 'Invalid or missing Other payment method' }, { status: 400 })
     if (paymentMethod === 'TRANSFER' && (!(settings?.bankNames || []).includes(String(bankName || '').trim()) || !String(reference || '').trim())) return NextResponse.json({ error: 'Invalid or missing transfer bank/reference' }, { status: 400 })
     if (paymentMethod === 'WALLET' && normalizedPaymentAmount > Number(customer.walletBalance || 0)) return NextResponse.json({ error: 'Payment amount exceeds customer wallet balance' }, { status: 400 })
@@ -106,7 +116,8 @@ export async function POST(req) {
         totalAmount,
         totalProfit,
       } = buildOrderItemSnapshots(cartItems, updatedProducts, { allowDecimalQuantity: allowDecimalQuantity === true })
-      const finalOrderAmount = totalAmount + deliveryAmount + serviceChargeAmount
+      const finalOrderAmount = Math.max(0, totalAmount - Math.min(totalAmount, discountAmount) + deliveryAmount + serviceChargeAmount)
+      discountAmount = Math.min(totalAmount, discountAmount)
 
       // Generate order number
       const orderCount = await Order.countDocuments({ slug })
@@ -137,6 +148,8 @@ export async function POST(req) {
         totalAmount: finalOrderAmount,
         deliveryCost: deliveryAmount,
         serviceChargeCost: serviceChargeAmount,
+        discountCost: discountAmount,
+        discountType: discountType === 'PERCENT' ? 'PERCENT' : 'FIXED',
         profit: totalProfit,
         amountPaid: normalizedPaymentAmount,
         bal: actualCreditAmount,
@@ -161,6 +174,7 @@ export async function POST(req) {
           orderAmount: finalOrderAmount,
           deliveryCost: deliveryAmount,
           serviceChargeCost: serviceChargeAmount,
+          discountCost: discountAmount,
           amountPaid: normalizedPaymentAmount,
           paymentMethods: [
             {

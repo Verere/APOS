@@ -62,6 +62,8 @@ const OrderSchema = new mongoose.Schema({
    amount: {type: Number}, // Product subtotal; checkout charges are tracked separately.
     deliveryCost: {type: Number, default: 0, min: 0},
     serviceChargeCost: {type: Number, default: 0, min: 0},
+    discountCost: {type: Number, default: 0, min: 0},
+    discountType: {type: String, enum: ['FIXED', 'PERCENT'], default: 'FIXED'},
    totalAmount: {type: Number}, // Amount due, including enabled checkout charges.
    profit: {type: Number, default: 0},
    amountPaid: {type: Number, default:0}, 

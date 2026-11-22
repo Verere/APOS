@@ -59,7 +59,7 @@ function CancelConfirmToast({ onConfirm, onClose }) {
   )
 }
 
-const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErrorMessage = '', deliveryEnabled = false, serviceChargeEnabled = false }) => {
+const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErrorMessage = '', deliveryEnabled = false, serviceChargeEnabled = false, discountEnabled = false }) => {
   const { user, store } = useContext(GlobalContext)
   const pathname = usePathname()
   const { replace } = useRouter()
@@ -126,6 +126,7 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
     const targetDate = selectedDate ? format(selectedDate, 'd/MM/yyyy') : bDate
     return (patients || []).filter((order) => order?.bDate === targetDate)
   }, [patients, selectedDate, bDate])
+  const showDiscount = discountEnabled || filteredOrders.some((order) => Number(order?.discountCost || 0) > 0)
 
   const exportReport = async (formatType) => {
     setExportLoading(formatType)
@@ -165,6 +166,7 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
           totalDue: amountValue(getOrderTotal(order)),
           deliveryCost: amountValue(order?.deliveryCost),
           serviceChargeCost: amountValue(order?.serviceChargeCost),
+          discountCost: amountValue(order?.discountCost),
           businessDate: isoDate || order?.bDate || '',
           time: order?.createdAt && !Number.isNaN(new Date(order.createdAt).getTime())
             ? formatTime(order.createdAt)
@@ -181,6 +183,7 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
       const totalServiceCharge = serviceChargeEnabled
         ? exportRows.reduce((sum, order) => sum + order.serviceChargeCost, 0)
         : 0
+      const totalDiscount = exportRows.reduce((sum, order) => sum + order.discountCost, 0)
       const outstandingBalance = exportRows.reduce(
         (sum, order) => sum + Math.max(0, order.totalDue - order.amountPaid),
         0
@@ -203,6 +206,7 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
         'Total Due (NGN)',
         ...(deliveryEnabled ? ['Delivery Fee (NGN)'] : []),
         ...(serviceChargeEnabled ? ['Service Charge (NGN)'] : []),
+        ...(showDiscount ? ['Discount (NGN)'] : []),
       ]
       const csvCell = (value) => {
         let text = String(value ?? '')
@@ -230,6 +234,7 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
           metadataRow('Outstanding balance (NGN)', outstandingBalance),
           ...(deliveryEnabled ? [metadataRow('Total delivery fees (NGN)', totalDelivery)] : []),
           ...(serviceChargeEnabled ? [metadataRow('Total service charges (NGN)', totalServiceCharge)] : []),
+          ...(showDiscount ? [metadataRow('Total discounts (NGN)', totalDiscount)] : []),
           Array(headers.length).fill(''),
           headers,
           ...exportRows.map((order) => [
@@ -244,6 +249,7 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
             order.totalDue,
             ...(deliveryEnabled ? [order.deliveryCost] : []),
             ...(serviceChargeEnabled ? [order.serviceChargeCost] : []),
+            ...(showDiscount ? [order.discountCost] : []),
           ]),
         ]
         const csvContent = `\uFEFF${csvRows
@@ -271,6 +277,7 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
           formatReportCurrency(order.totalDue),
           ...(deliveryEnabled ? [formatReportCurrency(order.deliveryCost)] : []),
           ...(serviceChargeEnabled ? [formatReportCurrency(order.serviceChargeCost)] : []),
+          ...(showDiscount ? [formatReportCurrency(order.discountCost)] : []),
         ])
         const columnWidths = headers.map((header) => Math.min(42, Math.max(12, header.length + 2)))
         displayRows.forEach((row) => row.forEach((value, index) => {
@@ -302,13 +309,21 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
           outstandingBalance,
         ]
         const feeSummary = ['Total due (NGN)', totalAmountDue]
+        const feeSummaryAmountColumns = [2]
         let nextFeeSummaryColumn = 4
         if (deliveryEnabled) {
           feeSummary.push('Delivery fees (NGN)', totalDelivery)
+          feeSummaryAmountColumns.push(nextFeeSummaryColumn)
           nextFeeSummaryColumn += 2
         }
         if (serviceChargeEnabled) {
           feeSummary.push('Service charges (NGN)', totalServiceCharge)
+          feeSummaryAmountColumns.push(nextFeeSummaryColumn)
+          nextFeeSummaryColumn += 2
+        }
+        if (showDiscount) {
+          feeSummary.push('Discounts (NGN)', totalDiscount)
+          feeSummaryAmountColumns.push(nextFeeSummaryColumn)
         }
         worksheet.getRow(5).values = feeSummary
         worksheet.getRow(6).values = headers
@@ -357,9 +372,6 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
         for (const address of ['D4', 'F4', 'H4']) {
           worksheet.getCell(address).numFmt = '"₦"#,##0.00;[Red]-"₦"#,##0.00'
         }
-        const feeSummaryAmountColumns = [2]
-        if (deliveryEnabled) feeSummaryAmountColumns.push(4)
-        if (serviceChargeEnabled) feeSummaryAmountColumns.push(nextFeeSummaryColumn)
         feeSummaryAmountColumns.forEach((columnNumber) => {
           worksheet.getCell(5, columnNumber).numFmt = '"₦"#,##0.00;[Red]-"₦"#,##0.00'
         })
@@ -390,6 +402,7 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
             order.totalDue,
             ...(deliveryEnabled ? [order.deliveryCost] : []),
             ...(serviceChargeEnabled ? [order.serviceChargeCost] : []),
+            ...(showDiscount ? [order.discountCost] : []),
           ])
           row.height = 24
           row.eachCell((cell, columnNumber) => {
@@ -402,13 +415,13 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
             cell.border = { bottom: { style: 'hair', color: { argb: 'FFD9E2F3' } } }
             cell.alignment = {
               vertical: 'middle',
-              horizontal: [4, 5, 9, ...(deliveryEnabled ? [10] : []), ...(serviceChargeEnabled ? [deliveryEnabled ? 11 : 10] : [])].includes(columnNumber) ? 'right' : 'left',
+              horizontal: [4, 5, 9, ...(deliveryEnabled ? [10] : []), ...(serviceChargeEnabled ? [deliveryEnabled ? 11 : 10] : []), ...(showDiscount ? [10 + Number(deliveryEnabled) + Number(serviceChargeEnabled)] : [])].includes(columnNumber) ? 'right' : 'left',
               wrapText: columnNumber === 3,
             }
           })
           row.getCell(4).numFmt = '"₦"#,##0.00;[Red]-"₦"#,##0.00'
           row.getCell(5).numFmt = '"₦"#,##0.00;[Red]-"₦"#,##0.00'
-          for (const columnNumber of [9, ...(deliveryEnabled ? [10] : []), ...(serviceChargeEnabled ? [deliveryEnabled ? 11 : 10] : [])]) {
+          for (const columnNumber of [9, ...(deliveryEnabled ? [10] : []), ...(serviceChargeEnabled ? [deliveryEnabled ? 11 : 10] : []), ...(showDiscount ? [10 + Number(deliveryEnabled) + Number(serviceChargeEnabled)] : [])]) {
             row.getCell(columnNumber).numFmt = '"₦"#,##0.00;[Red]-"₦"#,##0.00'
           }
           if (excelDate) row.getCell(6).numFmt = 'dd mmm yyyy'
@@ -451,6 +464,7 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
         const enabledFeeTotals = [
           ...(deliveryEnabled ? [`Delivery fees: ${formatReportCurrency(totalDelivery).replace(/₦/g, 'NGN ')}`] : []),
           ...(serviceChargeEnabled ? [`Service charges: ${formatReportCurrency(totalServiceCharge).replace(/₦/g, 'NGN ')}`] : []),
+          ...(showDiscount ? [`Discounts: ${formatReportCurrency(totalDiscount).replace(/₦/g, 'NGN ')}`] : []),
         ]
         const feeSummaryLines = enabledFeeTotals.length
           ? document.splitTextToSize(enabledFeeTotals.join(' | '), pageWidth - 24)
@@ -470,6 +484,7 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
           formatReportCurrency(order.totalDue).replace(/₦/g, 'NGN '),
           ...(deliveryEnabled ? [formatReportCurrency(order.deliveryCost).replace(/₦/g, 'NGN ')] : []),
           ...(serviceChargeEnabled ? [formatReportCurrency(order.serviceChargeCost).replace(/₦/g, 'NGN ')] : []),
+          ...(showDiscount ? [formatReportCurrency(order.discountCost).replace(/₦/g, 'NGN ')] : []),
         ])
         autoTable(document, {
           head: [headers],
@@ -503,6 +518,7 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
             8: { cellWidth: 23, halign: 'right' },
             ...(deliveryEnabled ? { 9: { cellWidth: 20, halign: 'right' } } : {}),
             ...(serviceChargeEnabled ? { [deliveryEnabled ? 10 : 9]: { cellWidth: 20, halign: 'right' } } : {}),
+            ...(showDiscount ? { [9 + Number(deliveryEnabled) + Number(serviceChargeEnabled)]: { cellWidth: 20, halign: 'right' } } : {}),
           },
           didDrawPage: (page) => {
             const pageHeight = document.internal.pageSize.getHeight()
@@ -633,6 +649,14 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
               {currencyFormat(filteredOrders.reduce((sum, order) => sum + getProductSalesAmount(order), 0))}
             </p>
           </div>
+          {showDiscount && (
+            <div className="min-w-0 rounded-lg border border-emerald-200 bg-gradient-to-br from-emerald-50 to-emerald-100 p-4 dark:border-emerald-800 dark:from-emerald-950/60 dark:to-emerald-900/40">
+              <p className="mb-1 text-sm text-gray-600 dark:text-slate-300">Discounts</p>
+              <p className="break-words text-xl font-bold leading-tight tabular-nums text-emerald-700 dark:text-emerald-200 [overflow-wrap:anywhere] sm:text-2xl">
+                {currencyFormat(filteredOrders.reduce((sum, order) => sum + Number(order?.discountCost || 0), 0))}
+              </p>
+            </div>
+          )}
           <div className="min-w-0 rounded-lg border border-purple-200 bg-gradient-to-br from-purple-50 to-purple-100 p-4 dark:border-purple-800 dark:from-purple-950/60 dark:to-purple-900/40">
             <p className="mb-1 text-sm text-gray-600 dark:text-slate-300">Amount Collected</p>
             <p className="break-words text-xl font-bold leading-tight tabular-nums text-purple-700 dark:text-purple-200 [overflow-wrap:anywhere] sm:text-2xl">
@@ -793,9 +817,16 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
                     </Table.Cell>
                     <Table.Cell className="font-semibold text-gray-800">
                       <div>{currencyFormat(getProductSalesAmount(order))}</div>
-                      {(deliveryEnabled && Number(order?.deliveryCost || 0) > 0) ||
+                      {(showDiscount && Number(order?.discountCost || 0) > 0) ||
+                        (deliveryEnabled && Number(order?.deliveryCost || 0) > 0) ||
                         (serviceChargeEnabled && Number(order?.serviceChargeCost || 0) > 0) ? (
                         <div className="mt-1 text-xs font-normal text-gray-500">
+                          {Number(order?.discountCost || 0) > 0 && (
+                            <>
+                              Discount: -{currencyFormat(order.discountCost)}
+                              <br />
+                            </>
+                          )}
                           {deliveryEnabled && Number(order?.deliveryCost || 0) > 0 && (
                             <>
                               Delivery: {currencyFormat(order.deliveryCost)}
@@ -931,6 +962,11 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
 
                 <div style={{ borderTop: '2px solid #000', margin: '8px 0' }} />
                 <div style={{ fontSize: '14px', fontWeight: '500' }}>
+                  {Number(completedOrder?.discountCost || 0) > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '500', color: '#047857' }}>
+                      <span>DISCOUNT:</span><span>-{currencyFormat(completedOrder.discountCost)}</span>
+                    </div>
+                  )}
                   {deliveryEnabled && Number(completedOrder?.deliveryCost || 0) > 0 && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: '500' }}>
                       <span>DELIVERY:</span><span>{currencyFormat(completedOrder.deliveryCost)}</span>

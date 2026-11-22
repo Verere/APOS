@@ -36,6 +36,7 @@ export default function PosPaymentModal({
   customer,
   allowDelivery = false,
   allowServiceCharge = false,
+  allowDiscount = false,
   otherPaymentMethods = [],
   bankNames = [],
   onSuccess 
@@ -63,6 +64,9 @@ export default function PosPaymentModal({
   const [deliveryFeeInput, setDeliveryFeeInput] = useState('')
   const [serviceChargeSelected, setServiceChargeSelected] = useState(false)
   const [serviceChargeInput, setServiceChargeInput] = useState('')
+  const [discountSelected, setDiscountSelected] = useState(false)
+  const [discountType, setDiscountType] = useState('FIXED')
+  const [discountInput, setDiscountInput] = useState('')
   const [otherPaymentMethod, setOtherPaymentMethod] = useState('')
   const [transferBank, setTransferBank] = useState('')
   const [transferReference, setTransferReference] = useState('')
@@ -127,9 +131,18 @@ export default function PosPaymentModal({
     [serviceChargeSelected, allowServiceCharge, serviceChargeInput, isComplimentary]
   )
   const productSubtotal = parseFloat(cartValue || 0) || 0
+  const discountAmount = useMemo(() => {
+    if (!discountSelected || !allowDiscount || isComplimentary) return 0
+    const parsed = Number(discountInput || 0)
+    if (!Number.isFinite(parsed) || parsed < 0) return 0
+    if (discountType === 'PERCENT') {
+      return Math.max(0, Math.min(productSubtotal, productSubtotal * Math.min(100, parsed) / 100))
+    }
+    return Math.max(0, Math.min(productSubtotal, parsed))
+  }, [discountSelected, allowDiscount, isComplimentary, discountInput, discountType, productSubtotal])
   const orderTotal = useMemo(
-    () => productSubtotal + deliveryAmount + serviceChargeAmount,
-    [productSubtotal, deliveryAmount, serviceChargeAmount]
+    () => Math.max(0, productSubtotal - discountAmount + deliveryAmount + serviceChargeAmount),
+    [productSubtotal, discountAmount, deliveryAmount, serviceChargeAmount]
   )
   const customerWalletBalance = useMemo(() => Number(customer?.walletBalance || 0), [customer])
   const customerOutstandingBalance = useMemo(() => Number(customer?.outstandingBalance || 0), [customer])
@@ -275,6 +288,9 @@ export default function PosPaymentModal({
     setDeliveryFeeInput('')
     setServiceChargeSelected(false)
     setServiceChargeInput('')
+    setDiscountSelected(false)
+    setDiscountType('FIXED')
+    setDiscountInput('')
     setOtherPaymentMethod('')
     setTransferBank('')
     setTransferReference('')
@@ -287,6 +303,10 @@ export default function PosPaymentModal({
   useEffect(() => {
     if (!allowServiceCharge || isComplimentary) setServiceChargeSelected(false)
   }, [allowServiceCharge, isComplimentary])
+
+  useEffect(() => {
+    if (!allowDiscount || isComplimentary) setDiscountSelected(false)
+  }, [allowDiscount, isComplimentary])
 
   useEffect(() => {
     if (isComplimentary || selectedMethods.length !== 1 || selectedMethods[0] !== 'CASH') return
@@ -388,6 +408,10 @@ export default function PosPaymentModal({
           deliveryEnabled: deliverySelected,
           serviceChargeCost: serviceChargeAmount,
           serviceChargeEnabled: serviceChargeSelected,
+          discountCost: discountAmount,
+          discountEnabled: discountSelected,
+          discountType,
+          discountValue: Number(discountInput || 0),
           allowDecimalQuantity,
         },
       })
@@ -408,6 +432,8 @@ export default function PosPaymentModal({
         totalAmount: orderTotal,
         deliveryCost: deliveryAmount,
         serviceChargeCost: serviceChargeAmount,
+        discountCost: discountAmount,
+        discountType,
         amountPaid: localAmountPaid,
         bal: 0,
         change: Number(change || 0),
@@ -437,7 +463,7 @@ export default function PosPaymentModal({
       toast.error(error?.message || 'Could not save sale locally')
       return { success: false }
     }
-  }, [selectedMethods, paymentAmounts, cartItems, store, slug, customer, user, change, location, busDate, businessDateReason, pathname, orderTotal, productSubtotal, deliveryAmount, deliverySelected, serviceChargeAmount, serviceChargeSelected, allowDecimalQuantity, paymentMethods, order, rcpt, onSuccess])
+  }, [selectedMethods, paymentAmounts, cartItems, store, slug, customer, user, change, location, busDate, businessDateReason, pathname, orderTotal, productSubtotal, deliveryAmount, deliverySelected, serviceChargeAmount, serviceChargeSelected, discountAmount, discountSelected, discountType, discountInput, allowDecimalQuantity, paymentMethods, order, rcpt, onSuccess])
 
   const isDbRetryableSyncIssue = useCallback((syncResult) => {
     const message = String(syncResult?.error || '').toLowerCase()
@@ -564,6 +590,7 @@ export default function PosPaymentModal({
         totalAmount: orderTotal,
         deliveryCost: deliveryAmount,
         serviceChargeCost: serviceChargeAmount,
+        discountCost: discountAmount,
         amountPaid: totalPayment,
         bal: balance,
         change: Math.max(0, totalPayment - orderTotal),
@@ -580,7 +607,7 @@ export default function PosPaymentModal({
       if (onSuccess) onSuccess()
       currentSubmissionIdRef.current = null
     }
-  }, [state, isComplimentary, selectedMethods, otherPaymentMethod, paymentMethods, paymentAmounts, order, busDate, businessDateReason, orderTotal, productSubtotal, deliveryAmount, serviceChargeAmount, totalPayment, balance, customer, cartItems, onSuccess, walletSelected, walletUsed, walletBalanceAfterUse, customerOutstandingBalance, completeLocalFallbackSale])
+  }, [state, isComplimentary, selectedMethods, otherPaymentMethod, paymentMethods, paymentAmounts, order, busDate, businessDateReason, orderTotal, productSubtotal, deliveryAmount, serviceChargeAmount, discountAmount, totalPayment, balance, customer, cartItems, onSuccess, walletSelected, walletUsed, walletBalanceAfterUse, customerOutstandingBalance, completeLocalFallbackSale, openReceipt, user?.name])
 
   useEffect(() => {
     if (!pendingPrintOpenRef.current) return
@@ -701,6 +728,17 @@ export default function PosPaymentModal({
       toast.error('Service charge must be a valid non-negative amount')
       return false
     }
+    const parsedDiscount = Number(discountInput || 0)
+    if (discountSelected && (!Number.isFinite(parsedDiscount) || parsedDiscount < 0)) {
+      e?.preventDefault?.()
+      toast.error('Discount must be a valid non-negative amount')
+      return false
+    }
+    if (discountSelected && discountType === 'PERCENT' && parsedDiscount > 100) {
+      e?.preventDefault?.()
+      toast.error('Percentage discount cannot exceed 100%')
+      return false
+    }
 
     if (selectedMethods.includes('OTHER') && !otherPaymentMethod) {
       e?.preventDefault?.()
@@ -774,7 +812,7 @@ export default function PosPaymentModal({
     submitLockRef.current = true
     setIsSubmitting(true)
     return true
-  }, [isComplimentary, isUnderpayment, isOverpayment, isBackdatedBusinessDate, businessDateReason, walletSelected, walletUsed, walletAmount, customerWalletBalance, orderTotal, selectedMethods, otherPaymentMethod, transferBank, transferReference, paymentAmounts, deliverySelected, deliveryFeeInput, serviceChargeSelected, serviceChargeInput, customer, isSubmitting, isPending, approvedBy, complimentaryReason])
+  }, [isComplimentary, isUnderpayment, isOverpayment, isBackdatedBusinessDate, businessDateReason, walletSelected, walletUsed, walletAmount, customerWalletBalance, orderTotal, selectedMethods, otherPaymentMethod, transferBank, transferReference, paymentAmounts, deliverySelected, deliveryFeeInput, serviceChargeSelected, serviceChargeInput, discountSelected, discountInput, discountType, customer, isSubmitting, isPending, approvedBy, complimentaryReason])
 
   const handleWalletAmountChange = useCallback((value) => {
     const normalizedValue = String(value || '').trim()
@@ -884,6 +922,7 @@ export default function PosPaymentModal({
       `*ITEMS*\n${itemsList}\n\n` +
       (allowDelivery && Number(completedOrder?.deliveryCost || 0) > 0 ? `*DELIVERY:* ${currencyFormat(completedOrder.deliveryCost)}\n` : '') +
       (allowServiceCharge && Number(completedOrder?.serviceChargeCost || 0) > 0 ? `*SERVICE CHARGE:* ${currencyFormat(completedOrder.serviceChargeCost)}\n` : '') +
+      (Number(completedOrder?.discountCost || 0) > 0 ? `*DISCOUNT:* -${currencyFormat(completedOrder.discountCost)}\n` : '') +
       `*TOTAL:* ${currencyFormat(getOrderTotal(completedOrder))}\n\n` +
       `*PAYMENT*\n${paymentsList}\n` +
       `*PAID:* ${currencyFormat(completedOrder?.amountPaid)}\n` +
@@ -1028,6 +1067,49 @@ export default function PosPaymentModal({
                             />
                           </div>
                         )}
+                        {allowDiscount && !isComplimentary && (
+                          <div className="mt-3 space-y-2 rounded-lg border border-emerald-200 bg-white p-3 dark:border-emerald-800 dark:bg-slate-900">
+                            <label className="flex items-center justify-between gap-3 cursor-pointer">
+                              <span className="text-sm font-semibold text-gray-700 dark:text-slate-200">Apply discount</span>
+                              <input
+                                type="checkbox"
+                                checked={discountSelected}
+                                onChange={(e) => setDiscountSelected(e.target.checked)}
+                                className="h-4 w-4 accent-emerald-600"
+                              />
+                            </label>
+                            {discountSelected && (
+                              <div className="grid grid-cols-2 gap-2">
+                                <div>
+                                  <label className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-300">Type</label>
+                                  <select
+                                    value={discountType}
+                                    onChange={(e) => setDiscountType(e.target.value)}
+                                    className="w-full rounded-lg border border-emerald-300 bg-white px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-emerald-700 dark:bg-slate-950 dark:text-white"
+                                  >
+                                    <option value="FIXED">Fixed amount</option>
+                                    <option value="PERCENT">Percentage</option>
+                                  </select>
+                                </div>
+                                <div>
+                                  <label className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-300">
+                                    {discountType === 'PERCENT' ? 'Percentage' : 'Amount'}
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    max={discountType === 'PERCENT' ? 100 : undefined}
+                                    step="0.01"
+                                    value={discountInput}
+                                    onChange={(e) => setDiscountInput(e.target.value)}
+                                    placeholder={discountType === 'PERCENT' ? '0-100' : 'Enter discount'}
+                                    className="w-full rounded-lg border border-emerald-300 bg-white px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:border-emerald-700 dark:bg-slate-950 dark:text-white"
+                                  />
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -1061,6 +1143,12 @@ export default function PosPaymentModal({
                 </div>
 
                 <div className="mt-4 border-t border-gray-300 pt-4 dark:border-slate-600">
+                  {discountAmount > 0 && (
+                    <div className="flex justify-between items-center mb-2 text-sm">
+                      <span className="text-gray-600 dark:text-slate-300">Discount</span>
+                      <span className="font-semibold text-emerald-600 dark:text-emerald-300">-{currencyFormat(discountAmount)}</span>
+                    </div>
+                  )}
                   {deliveryAmount > 0 && (
                     <div className="flex justify-between items-center mb-2 text-sm">
                       <span className="text-gray-600 dark:text-slate-300">Delivery</span>
@@ -1384,6 +1472,9 @@ export default function PosPaymentModal({
                 <input type="hidden" name="deliveryCost" value={deliveryAmount} />
                 <input type="hidden" name="serviceChargeEnabled" value={serviceChargeSelected ? 'true' : 'false'} />
                 <input type="hidden" name="serviceChargeCost" value={serviceChargeAmount} />
+                <input type="hidden" name="discountEnabled" value={discountSelected ? 'true' : 'false'} />
+                <input type="hidden" name="discountCost" value={discountAmount} />
+                <input type="hidden" name="discountType" value={discountType} />
                 <input type="hidden" name="mop" value={submittedPaymentMethods.join(',')} />
                 <input type="hidden" name="cashPaid" value={paymentAmounts.CASH || 0} />
                 <input type="hidden" name="posPaid" value={paymentAmounts.POS || 0} />
@@ -1550,6 +1641,11 @@ export default function PosPaymentModal({
                     {allowServiceCharge && Number(completedOrder?.serviceChargeCost || 0) > 0 && (
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <span>SERVICE CHARGE:</span><span>{currencyFormat(completedOrder.serviceChargeCost)}</span>
+                      </div>
+                    )}
+                    {Number(completedOrder?.discountCost || 0) > 0 && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', color: '#047857' }}>
+                        <span>DISCOUNT:</span><span>-{currencyFormat(completedOrder.discountCost)}</span>
                       </div>
                     )}
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 'bold', fontSize: '14px' }}>
