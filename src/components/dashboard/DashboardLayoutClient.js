@@ -4,7 +4,7 @@ import { GlobalContext } from '@/context'
 import Sidebar from '@/components/dashboard/Sidebar'
 import TopBar from '@/components/dashboard/Topbar'
 
-const DashboardLayoutClient = ({ children, slug, user, store, membership }) => {
+const DashboardLayoutClient = ({ children, slug, user, store, membership, notifications = [] }) => {
   const [isCollapsed, setIsCollapsed] = useState(false)
   const [isMobileViewport, setIsMobileViewport] = useState(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
@@ -90,6 +90,7 @@ const DashboardLayoutClient = ({ children, slug, user, store, membership }) => {
           user={user}
           slug={slug}
           store={store}
+          notifications={notifications}
           onMenuClick={() => setIsMobileMenuOpen(true)}
           isMenuOpen={isMobileMenuOpen}
         />

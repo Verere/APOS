@@ -12,24 +12,30 @@ export async function getPendingSyncJobs() {
   return db.syncQueue.where('status').equals(LOCAL_SYNC_STATUS.PENDING).toArray()
 }
 
-export async function getSyncQueueSummary() {
+export async function getSyncQueueSummary(slug = '') {
   const items = await db.syncQueue.toArray()
+  const scopedItems = slug
+    ? items.filter((item) => String(item.payload?.slug || '') === String(slug))
+    : items
   const summary = {
-    total: items.length,
-    pending: items.filter((item) => item.status === LOCAL_SYNC_STATUS.PENDING).length,
-    syncing: items.filter((item) => item.status === LOCAL_SYNC_STATUS.SYNCING).length,
-    failed: items.filter((item) => item.status === LOCAL_SYNC_STATUS.FAILED).length,
-    synced: items.filter((item) => item.status === LOCAL_SYNC_STATUS.SYNCED).length,
+    total: scopedItems.length,
+    pending: scopedItems.filter((item) => item.status === LOCAL_SYNC_STATUS.PENDING).length,
+    syncing: scopedItems.filter((item) => item.status === LOCAL_SYNC_STATUS.SYNCING).length,
+    failed: scopedItems.filter((item) => item.status === LOCAL_SYNC_STATUS.FAILED).length,
+    synced: scopedItems.filter((item) => item.status === LOCAL_SYNC_STATUS.SYNCED).length,
   }
 
   return summary
 }
 
-export async function getLatestSyncFailureInfo() {
+export async function getLatestSyncFailureInfo(slug = '') {
   const failedItems = await db.syncQueue.where('status').equals(LOCAL_SYNC_STATUS.FAILED).toArray()
-  if (!failedItems.length) return null
+  const scopedFailedItems = slug
+    ? failedItems.filter((item) => String(item.payload?.slug || '') === String(slug))
+    : failedItems
+  if (!scopedFailedItems.length) return null
 
-  const latest = failedItems
+  const latest = scopedFailedItems
     .slice()
     .sort((a, b) => {
       const aTime = new Date(a.updatedAt || a.createdAt || 0).getTime()

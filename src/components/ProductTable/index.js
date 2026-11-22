@@ -105,6 +105,22 @@ const ProductTable=({products, slug, userRole, pricingSettings = {}})=>{
      const [exportMessage, setExportMessage] = useState(null)
    
     const searchParams = useSearchParams()
+    const adjustmentProductId = searchParams.get('adjustProduct')
+
+    useEffect(() => {
+      if (!adjustmentProductId || !Array.isArray(products)) return
+
+      const targetProduct = products.find((product) => String(product._id) === adjustmentProductId)
+      if (!targetProduct) return
+
+      setProductToAdjust(targetProduct)
+      setShowStockAdjustment(true)
+
+      const params = new URLSearchParams(searchParams.toString())
+      params.delete('adjustProduct')
+      const query = params.toString()
+      replace(query ? `${pathname}?${query}` : pathname, { scroll: false })
+    }, [adjustmentProductId, pathname, products, replace, searchParams])
 
     const  handleDUpdate = useCallback(async(id, path)=>{
       console.log('de',id)
