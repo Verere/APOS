@@ -126,9 +126,9 @@ const CreditPaymentModal = ({ isOpen, onClose, totalAmount, customerName, custom
         {/* Content - Scrollable */}
         <div className="p-4 sm:p-6 space-y-6 overflow-y-auto flex-1">
           {/* Total Amount */}
-          <div className="bg-gradient-to-br from-gray-50 to-gray-100 rounded-xl p-4 border-2 border-gray-200">
-            <p className="text-sm text-gray-600 mb-1">Total Amount</p>
-            <p className="text-2xl sm:text-3xl font-bold text-gray-900">{currencyFormat(payableTotalAmount)}</p>
+          <div className="bg-gradient-to-br from-gray-50 to-gray-100 dark:from-slate-800 dark:to-slate-900 rounded-xl p-4 border-2 border-gray-200 dark:border-slate-700">
+            <p className="text-sm text-gray-600 dark:text-slate-300 mb-1">Total Amount</p>
+            <p className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-slate-100">{currencyFormat(payableTotalAmount)}</p>
           </div>
 
           {allowDelivery && (

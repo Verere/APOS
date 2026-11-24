@@ -1,5 +1,5 @@
 import MainNav from "@/components/mainNav";
-import { ShoppingCart, BarChart3, Users, Package, TrendingUp, Shield, CheckCircle, Star, Zap, ArrowRight } from "lucide-react";
+import { ShoppingCart, BarChart3, Users, Package, TrendingUp, Shield, CheckCircle, Zap, ArrowRight, Bell } from "lucide-react";
 import Script from "next/script";
 import { generateSoftwareSchema, generateOrganizationSchema, generateFAQSchema, SchemaMarkup } from "@/lib/schema";
 import { generateMetadata as genMeta } from "@/lib/seo";
@@ -7,7 +7,7 @@ import { generateMetadata as genMeta } from "@/lib/seo";
 // Enhanced SEO Metadata for Homepage
 export const metadata = genMeta({
   title: 'MarketBook - Smart POS & Inventory Management Software for African Businesses',
-  description: 'All-in-one POS system with automatic daily profit calculation, debt tracking with reminders, inventory management, and financial reports. Free forever plan. No credit card required. Trusted by 10,000+ businesses across Africa.',
+  description: 'POS and inventory management with store-controlled discounts, receipts, stock alerts, and daily or monthly reports. Track sales, customers, and credit online or offline.',
   path: '/',
   keywords: [
     'POS system Nigeria',
@@ -22,7 +22,10 @@ export const metadata = genMeta({
     'small business POS',
     'cloud POS',
     'barcode POS system',
-    'multi-currency POS'
+    'multi-currency POS',
+    'POS discounts',
+    'sales and inventory reports',
+    'offline POS'
   ],
 })
 
@@ -43,11 +46,19 @@ export default function Home() {
     },
     {
       question: 'How does debt tracking and management work?',
-      answer: 'MarketBook maintains a complete database of customers who buy on credit. The system tracks all credit sales, payment history, and outstanding balances. You can set credit limits per customer and enable/disable credit sales. Automated SMS and WhatsApp reminders are sent to debtors to encourage timely payment.'
+      answer: 'MarketBook tracks credit sales, payment history, and outstanding balances. You can set customer credit limits and enable or disable credit sales in your store settings.'
     },
     {
       question: 'Can MarketBook show total inventory value?',
       answer: 'Yes! MarketBook automatically calculates your total inventory value by multiplying the quantity of each product by its cost price. This helps you understand how much capital is tied up in stock and makes better purchasing decisions.'
+    },
+    {
+      question: 'Can I apply discounts to sales?',
+      answer: 'Discounts can be enabled or disabled in store settings. When enabled, discounts are recorded with sales and shown on receipts and relevant reports.'
+    },
+    {
+      question: 'Can I filter the dashboard by date or month?',
+      answer: 'Yes. The dashboard overview can show a selected date or month. Date is the default view and starts on the current date. The overview also includes a chronological activity feed and actionable business alerts.'
     },
   ]
 
@@ -80,41 +91,13 @@ export default function Home() {
               {/* Trust Badge */}
               <div className="inline-flex items-center gap-2 bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 px-4 py-2 rounded-full text-sm font-semibold w-fit">
                 <CheckCircle className="w-4 h-4" />
-                Trusted by 10,000+ Businesses Across Africa
+                Sales, inventory, and reporting in one place
               </div>
               
               <h1 className="text-4xl sm:text-5xl lg:text-6xl xl:text-7xl font-extrabold text-gray-900 dark:text-white leading-tight">
                  
                 Know Your Profit Every Day.  <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">Sell Faster.</span> Never Run Out of Stock.
               </h1>
-              
-              {/* <p className="text-base sm:text-lg lg:text-xl text-gray-600 dark:text-gray-300 leading-relaxed max-w-xl">
-                Complete sales, inventory, and customer management system with <span className="font-bold text-blue-600 dark:text-blue-400">automatic daily & monthly profit calculations</span>, <span className="font-bold text-blue-600 dark:text-blue-400">debt tracking</span>, and <span className="font-bold text-blue-600 dark:text-blue-400">automated reminders</span>. Start FREE, upgrade as you grow. No credit card required.
-              </p> */}
-              {/* <p className="text-base sm:text-lg lg:text-xl text-gray-600 dark:text-gray-300 leading-relaxed max-w-xl">
-                 
-               Unlike traditional POS systems,  <span className="font-bold text-blue-600 dark:text-blue-400">MarketBook</span>, <span className="font-bold text-blue-600 dark:text-blue-400">automatically calculates your daily profit,</span>, <span className="font-bold text-blue-600 dark:text-blue-400">tracks debtors, reminds customers via WhatsApp, and shows exactly how your business is performing.</span>
-              </p> */}
-
-              {/* Key Benefits */}
-              {/* <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                <div className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                  <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                  <span className="text-sm font-medium">Track daily revenue & profit</span>
-                </div>
-                <div className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                  <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                  <span className="text-sm font-medium">Automated debt reminders</span>
-                </div>
-                <div className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                  <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                  <span className="text-sm font-medium">Monthly expense reports</span>
-                </div>
-                <div className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                  <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                  <span className="text-sm font-medium">24/7 support</span>
-                </div>
-              </div> */}
               
               <div className="flex flex-col sm:flex-row gap-4 pt-4">
                 <a href="/signup" className="group px-6 sm:px-8 py-3 sm:py-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl transition-all shadow-lg hover:shadow-xl text-center text-sm sm:text-base flex items-center justify-center gap-2">
@@ -126,24 +109,6 @@ export default function Home() {
                 </a>
               </div>
 
-              {/* Social Proof */}
-              <div className="flex items-center gap-4 pt-2">
-                <div className="flex -space-x-2">
-                  {[1, 2, 3, 4].map((i) => (
-                    <div key={i} className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 border-2 border-white dark:border-gray-800 flex items-center justify-center text-white font-bold text-sm">
-                      {String.fromCharCode(64 + i)}
-                    </div>
-                  ))}
-                </div>
-                <div className="flex flex-col">
-                  <div className="flex items-center gap-1">
-                    {[1, 2, 3, 4, 5].map((i) => (
-                      <Star key={i} className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-                    ))}
-                  </div>
-                  <p className="text-xs text-gray-600 dark:text-gray-400 font-medium">4.9/5 from 2,500+ reviews</p>
-                </div>
-              </div>
             </div>
             
             {/* Image */}
@@ -234,10 +199,10 @@ export default function Home() {
                 <Users className="w-8 h-8 text-white" />
               </div>
               <h3 className="text-2xl font-bold text-white mb-4">
-                Debt Tracking & Reminders
+                Credit Tracking
               </h3>
               <p className="text-blue-100 leading-relaxed mb-6">
-                Never lose track of money owed to you. MarketBook tracks all debtors and sends automatic SMS/WhatsApp reminders for overdue payments.
+                Track credit sales, outstanding balances, payment history, and customer credit limits.
               </p>
               <ul className="space-y-3">
                 <li className="flex items-start gap-3 text-blue-50">
@@ -246,7 +211,7 @@ export default function Home() {
                 </li>
                 <li className="flex items-start gap-3 text-blue-50">
                   <CheckCircle className="w-5 h-5 text-green-300 flex-shrink-0 mt-0.5" />
-                  <span>Automated payment reminders</span>
+                  <span>Customer credit limits</span>
                 </li>
                 <li className="flex items-start gap-3 text-blue-50">
                   <CheckCircle className="w-5 h-5 text-green-300 flex-shrink-0 mt-0.5" />
@@ -259,16 +224,16 @@ export default function Home() {
           {/* Stats Bar */}
           <div className="mt-12 sm:mt-16 grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-8">
             <div className="text-center">
-              <div className="text-4xl sm:text-5xl font-extrabold text-white mb-2">100%</div>
-              <div className="text-blue-100 font-medium">Automatic Calculations</div>
+              <div className="text-2xl sm:text-3xl font-extrabold text-white mb-2">Date or Month</div>
+              <div className="text-blue-100 font-medium">Dashboard reporting</div>
             </div>
             <div className="text-center">
-              <div className="text-4xl sm:text-5xl font-extrabold text-white mb-2">Real-Time</div>
-              <div className="text-blue-100 font-medium">Financial Updates</div>
+              <div className="text-2xl sm:text-3xl font-extrabold text-white mb-2">Optional</div>
+              <div className="text-blue-100 font-medium">Discounts by store</div>
             </div>
             <div className="text-center">
-              <div className="text-4xl sm:text-5xl font-extrabold text-white mb-2">24/7</div>
-              <div className="text-blue-100 font-medium">Debt Monitoring</div>
+              <div className="text-2xl sm:text-3xl font-extrabold text-white mb-2">Actionable</div>
+              <div className="text-blue-100 font-medium">Stock alerts</div>
             </div>
           </div>
         </div>
@@ -316,6 +281,14 @@ export default function Home() {
                 <li className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
                   <CheckCircle className="w-4 h-4 text-green-600 flex-shrink-0" />
                   <span>Set minimum price limits</span>
+                </li>
+                <li className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+                  <CheckCircle className="w-4 h-4 text-green-600 flex-shrink-0" />
+                  <span>Enable discounts in store settings</span>
+                </li>
+                <li className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+                  <CheckCircle className="w-4 h-4 text-green-600 flex-shrink-0" />
+                  <span>Show discounts on receipts and reports</span>
                 </li>
               </ul>
             </div>
@@ -404,9 +377,9 @@ export default function Home() {
               <div className="bg-gradient-to-r from-teal-600 to-cyan-600 w-12 h-12 sm:w-14 sm:h-14 rounded-xl flex items-center justify-center mb-4 sm:mb-6">
                 <TrendingUp className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
               </div>
-              <h3 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white mb-3">Debt Tracking & Reminders</h3>
+              <h3 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white mb-3">Customer Credit Tracking</h3>
               <p className="text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed mb-4">
-                Never lose money to unpaid debts with automated tracking and SMS reminders
+                Track credit sales, outstanding balances, payment history, and customer credit limits.
               </p>
               <ul className="space-y-2">
                 <li className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
@@ -415,7 +388,7 @@ export default function Home() {
                 </li>
                 <li className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
                   <CheckCircle className="w-4 h-4 text-green-600 flex-shrink-0" />
-                  <span>Automated payment reminders</span>
+                  <span>Customer credit limits</span>
                 </li>
                 <li className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
                   <CheckCircle className="w-4 h-4 text-green-600 flex-shrink-0" />
@@ -426,11 +399,11 @@ export default function Home() {
             
             <div className="bg-gradient-to-br from-indigo-50 to-blue-50 dark:from-indigo-900/20 dark:to-blue-900/20 p-6 sm:p-8 rounded-2xl shadow-lg hover:shadow-xl transition-all border border-indigo-100 dark:border-indigo-800">
               <div className="bg-gradient-to-r from-indigo-600 to-blue-600 w-12 h-12 sm:w-14 sm:h-14 rounded-xl flex items-center justify-center mb-4 sm:mb-6">
-                <Shield className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
+                <Bell className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
               </div>
-              <h3 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white mb-3">Secure & Reliable</h3>
+              <h3 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white mb-3">Dashboard & Business Alerts</h3>
               <p className="text-sm sm:text-base text-gray-600 dark:text-gray-300 leading-relaxed">
-                Enterprise-grade security to protect your business data
+                Review daily or monthly performance, follow recent activity in chronological order, and act on relevant stock, credit, expense, and account alerts.
               </p>
             </div>
           </div>
@@ -448,7 +421,7 @@ export default function Home() {
               Start FREE. Upgrade only when you need to.
             </p>
             <p className="text-sm text-green-600 dark:text-green-400 font-semibold">
-              ✓ No credit card required • Cancel anytime • 24/7 support
+              ✓ No credit card required • Upgrade as your business grows
             </p>
           </div>
 
@@ -608,7 +581,7 @@ export default function Home() {
                 <span className="text-blue-600 dark:text-blue-400 group-open:rotate-180 transition-transform">▼</span>
               </summary>
               <div className="px-6 pb-6 text-gray-600 dark:text-gray-300 leading-relaxed">
-                You can set up MarketBook in just 5 minutes! Simply sign up, add your business information, create your first products, and you're ready to start selling. No complicated installation or technical expertise required. Our intuitive interface makes it easy to get started, and our 24/7 support team is always available if you need help.
+                Sign up, add your business information, and create your products to get started. MarketBook runs in your web browser, so there is no software installation required.
               </div>
             </details>
 
@@ -645,6 +618,26 @@ export default function Home() {
               </div>
             </details>
 
+            <details className="group bg-white dark:bg-gray-800 rounded-xl shadow-md hover:shadow-lg transition-all overflow-hidden border-2 border-blue-200 dark:border-blue-800">
+              <summary className="flex items-center justify-between cursor-pointer p-6 font-semibold text-gray-900 dark:text-white text-lg">
+                <span>Can I apply discounts to sales?</span>
+                <span className="text-blue-600 dark:text-blue-400 group-open:rotate-180 transition-transform">▼</span>
+              </summary>
+              <div className="px-6 pb-6 text-gray-600 dark:text-gray-300 leading-relaxed">
+                Discounts can be enabled or disabled in store settings. When enabled, discounts are recorded with sales and shown on receipts and relevant reports.
+              </div>
+            </details>
+
+            <details className="group bg-white dark:bg-gray-800 rounded-xl shadow-md hover:shadow-lg transition-all overflow-hidden border-2 border-blue-200 dark:border-blue-800">
+              <summary className="flex items-center justify-between cursor-pointer p-6 font-semibold text-gray-900 dark:text-white text-lg">
+                <span>Can I filter the dashboard by date or month?</span>
+                <span className="text-blue-600 dark:text-blue-400 group-open:rotate-180 transition-transform">▼</span>
+              </summary>
+              <div className="px-6 pb-6 text-gray-600 dark:text-gray-300 leading-relaxed">
+                Yes. Choose a date or month in the dashboard overview. Date is selected by default and starts on the current date. The overview also shows a chronological activity feed and actionable business alerts.
+              </div>
+            </details>
+
             {/* FAQ Item 8 - NEW: Expense Tracking */}
             <details className="group bg-white dark:bg-gray-800 rounded-xl shadow-md hover:shadow-lg transition-all overflow-hidden border-2 border-blue-200 dark:border-blue-800">
               <summary className="flex items-center justify-between cursor-pointer p-6 font-semibold text-gray-900 dark:text-white text-lg">
@@ -652,7 +645,7 @@ export default function Home() {
                 <span className="text-blue-600 dark:text-blue-400 group-open:rotate-180 transition-transform">▼</span>
               </summary>
               <div className="px-6 pb-6 text-gray-600 dark:text-gray-300 leading-relaxed">
-                Recording expenses is simple! You can add expenses anytime through the Expenses section - just enter the amount, category (rent, utilities, salaries, supplies, etc.), description, and date. MarketBook automatically includes these expenses in your daily and monthly profit calculations. You can categorize expenses, attach receipts, and generate expense reports by category or date range. This helps you understand where your money is going and identify areas to reduce costs.
+                Add an expense with its amount, category, description, and date. MarketBook includes recorded expenses in daily and monthly financial summaries, so you can review operating costs alongside sales.
               </div>
             </details>
 
@@ -667,14 +660,14 @@ export default function Home() {
               </div>
             </details>
 
-            {/* FAQ Item 10 - NEW: Automated Reminders */}
+            {/* FAQ Item 10 - Customer Credit Tools */}
             <details className="group bg-white dark:bg-gray-800 rounded-xl shadow-md hover:shadow-lg transition-all overflow-hidden border-2 border-blue-200 dark:border-blue-800">
               <summary className="flex items-center justify-between cursor-pointer p-6 font-semibold text-gray-900 dark:text-white text-lg">
-                <span>Does MarketBook send automated payment reminders to debtors?</span>
+                <span>How can I manage customer credit?</span>
                 <span className="text-blue-600 dark:text-blue-400 group-open:rotate-180 transition-transform">▼</span>
               </summary>
               <div className="px-6 pb-6 text-gray-600 dark:text-gray-300 leading-relaxed">
-                Yes! MarketBook can automatically send payment reminders to customers with outstanding debts via SMS or WhatsApp. You can configure when reminders are sent (e.g., when payment is due, or after it becomes overdue). The reminder messages include the customer's name, amount owed, and payment instructions. This feature helps you recover debts faster without having to manually chase customers. You can also send manual reminders anytime with just one click.
+                MarketBook records credit sales, outstanding balances, and payment history. You can set credit limits for customers and control whether credit sales are enabled for your store.
               </div>
             </details>
 
@@ -707,7 +700,7 @@ export default function Home() {
                 <span className="text-blue-600 dark:text-blue-400 group-open:rotate-180 transition-transform">▼</span>
               </summary>
               <div className="px-6 pb-6 text-gray-600 dark:text-gray-300 leading-relaxed">
-                Yes! We provide 24/7 customer support via live chat, email, and phone. Our support team is knowledgeable and ready to help with setup, troubleshooting, or any questions you have. Professional and Enterprise plans also include priority support with faster response times and dedicated account managers.
+                For setup and product questions, contact MarketBook through the support channel available to your account.
               </div>
             </details>
 
@@ -740,7 +733,7 @@ export default function Home() {
                 <span className="text-blue-600 dark:text-blue-400 group-open:rotate-180 transition-transform">▼</span>
               </summary>
               <div className="px-6 pb-6 text-gray-600 dark:text-gray-300 leading-relaxed">
-                MarketBook requires an internet connection to sync data in real-time. However, we understand that internet connectivity can be unreliable in some areas. We're working on offline mode capabilities that will allow you to continue processing sales during internet outages, with automatic synchronization when connection is restored.
+                Yes. MarketBook can save sales while offline and sync them when your connection returns. You can review the local sync status and any items that need attention.
               </div>
             </details>
 
@@ -762,7 +755,7 @@ export default function Home() {
                 <span className="text-blue-600 dark:text-blue-400 group-open:rotate-180 transition-transform">▼</span>
               </summary>
               <div className="px-6 pb-6 text-gray-600 dark:text-gray-300 leading-relaxed">
-                Yes! MarketBook automatically calculates the total value of your inventory in real-time. You can see the total worth of all your stock at any moment - this includes the cost value (what you paid for the items) and the retail value (what you'll sell them for). The inventory dashboard shows you exactly how much money is tied up in stock, helping you make better purchasing decisions and understand your business assets. You can also view stock value by category, supplier, or location.
+                Yes. MarketBook estimates inventory value from the cost price and current quantity of your products, helping you understand how much capital is tied up in stock.
               </div>
             </details>
 
@@ -773,7 +766,7 @@ export default function Home() {
                 <span className="text-blue-600 dark:text-blue-400 group-open:rotate-180 transition-transform">▼</span>
               </summary>
               <div className="px-6 pb-6 text-gray-600 dark:text-gray-300 leading-relaxed">
-                When you add products to MarketBook, you can set a minimum stock level (reorder point) for each item. When your stock quantity drops below this level, the system automatically alerts you that it's time to reorder. You'll see notifications on your dashboard, receive email alerts, and can view a complete list of all products that need restocking. This prevents stock-outs and ensures you never lose sales due to items being out of stock. You can also set your preferred suppliers for quick reordering.
+                When a product reaches its low-stock threshold, MarketBook can show a stock alert in the dashboard notification bell. Low- and out-of-stock alerts link to the affected product so you can open its stock-adjustment dialog.
               </div>
             </details>
 
@@ -822,17 +815,17 @@ export default function Home() {
             </details>
           </div>
 
-          {/* Still have questions CTA */}
+          {/* Explore MarketBook CTA */}
           <div className="mt-12 text-center bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-2xl p-8 border border-blue-100 dark:border-blue-800">
             <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">
-              Still have questions?
+              Ready to explore MarketBook?
             </h3>
             <p className="text-gray-600 dark:text-gray-300 mb-6">
-              Our support team is here to help you get started
+              Review the features or create your store to get started.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
-              <a href="#" className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold rounded-lg transition-all shadow-md hover:shadow-lg">
-                Chat with Us
+              <a href="#features" className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold rounded-lg transition-all shadow-md hover:shadow-lg">
+                Explore Features
               </a>
               <a href="/signup" className="inline-flex items-center gap-2 px-6 py-3 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-blue-600 dark:text-blue-400 font-semibold rounded-lg transition-all border-2 border-blue-600 dark:border-blue-400">
                 Start Free Trial
@@ -849,7 +842,7 @@ export default function Home() {
             Ready to Grow Your Business?
           </h2>
           <p className="text-base sm:text-lg lg:text-xl text-blue-100 mb-4">
-            Join 10,000+ businesses using MarketBook across Africa
+            Bring sales, inventory, and reporting together with MarketBook
           </p>
           <p className="text-sm text-blue-200 mb-8">
             Start FREE today. No credit card required. Upgrade anytime.

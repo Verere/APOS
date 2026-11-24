@@ -68,17 +68,17 @@ useEffect(() => {
 return(
 
 <>
-<div className="w-full border-t-2 border-gray-300 bg-gradient-to-br from-gray-50 to-white shadow-lg">
+<div className="w-full border-t-2 border-gray-300 bg-gradient-to-br from-gray-50 to-white shadow-lg dark:border-slate-700 dark:from-slate-900 dark:to-slate-800">
       <div className="p-3 sm:p-4 space-y-2">
         {/* Order Amount */}
-        <div className='flex justify-between items-center py-1.5 border-b border-gray-200'>
-          <span className="text-xs sm:text-sm font-semibold text-gray-600 uppercase tracking-wide">Order Total:</span>
-          <span className="text-base sm:text-lg font-bold text-gray-900">{currencyFormat(total)}</span>
+        <div className='flex justify-between items-center py-1.5 border-b border-gray-200 dark:border-slate-700'>
+          <span className="text-xs sm:text-sm font-semibold text-gray-600 dark:text-slate-300 uppercase tracking-wide">Order Total:</span>
+          <span className="text-base sm:text-lg font-bold text-gray-900 dark:text-slate-100">{currencyFormat(total)}</span>
         </div>
         {bonusPercentage > 0 && (
-          <div className='flex justify-between items-center py-1.5 border-b border-gray-200'>
-            <span className="text-xs sm:text-sm font-semibold text-emerald-600 uppercase tracking-wide">Referrer Incentive ({bonusPercentage}%):</span>
-            <span className="text-base sm:text-lg font-bold text-emerald-700">{currencyFormat(incentive)}</span>
+          <div className='flex justify-between items-center py-1.5 border-b border-gray-200 dark:border-slate-700'>
+            <span className="text-xs sm:text-sm font-semibold text-emerald-600 dark:text-emerald-300 uppercase tracking-wide">Referrer Incentive ({bonusPercentage}%):</span>
+            <span className="text-base sm:text-lg font-bold text-emerald-700 dark:text-emerald-200">{currencyFormat(incentive)}</span>
           </div>
         )}
         
