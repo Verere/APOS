@@ -140,7 +140,16 @@ const PaymentTable=({payments, allPayment, slug, deliveryEnabled = false, servic
           };
           const methods = Array.isArray(payment.paymentMethods) && payment.paymentMethods.length
             ? payment.paymentMethods
-                .map((method) => `${String(method.method || 'Other').toUpperCase()}: ${formatReportCurrency(method.amount)}`)
+                .map((method) => {
+                  const methodName = String(method.method || 'Other').toUpperCase();
+                  const transferDetails = methodName === 'TRANSFER'
+                    ? [
+                        method.bankName ? `Bank: ${method.bankName}` : '',
+                        method.reference ? `Ref: ${method.reference}` : '',
+                      ].filter(Boolean).join(', ')
+                    : '';
+                  return `${methodName}: ${formatReportCurrency(method.amount)}${transferDetails ? ` (${transferDetails})` : ''}`;
+                })
                 .join(' | ')
             : String(
                 payment.mop ||
@@ -676,10 +685,19 @@ const PaymentTable=({payments, allPayment, slug, deliveryEnabled = false, servic
             {payment.paymentMethods.map((pm, index) => (
               <span 
                 key={index}
-                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium border ${getPaymentMethodColor(pm.method)}`}
+                className={`inline-flex flex-col items-start gap-1 px-2 py-1 rounded-md text-xs font-medium border ${getPaymentMethodColor(pm.method)}`}
               >
-                {getPaymentMethodIcon(pm.method)}
-                {pm.method}: {currencyFormat(pm.amount)}
+                <span className="inline-flex items-center gap-1">
+                  {getPaymentMethodIcon(pm.method)}
+                  {pm.method}: {currencyFormat(pm.amount)}
+                </span>
+                {pm.method?.toUpperCase() === 'TRANSFER' && (pm.bankName || pm.reference) && (
+                  <span className="text-[10px] font-normal">
+                    {pm.bankName && `Bank: ${pm.bankName}`}
+                    {pm.bankName && pm.reference && ' · '}
+                    {pm.reference && `Ref: ${pm.reference}`}
+                  </span>
+                )}
               </span>
             ))}
           </div>
