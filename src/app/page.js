@@ -1,5 +1,6 @@
 import MainNav from "@/components/mainNav";
 import { ShoppingCart, BarChart3, Users, Package, TrendingUp, Shield, CheckCircle, Zap, ArrowRight, Bell } from "lucide-react";
+import ContactForm from "@/components/ContactForm";
 import Script from "next/script";
 import { generateSoftwareSchema, generateOrganizationSchema, generateFAQSchema, SchemaMarkup } from "@/lib/schema";
 import { generateMetadata as genMeta } from "@/lib/seo";
@@ -96,16 +97,13 @@ export default function Home() {
               
               <h1 className="text-4xl sm:text-5xl lg:text-6xl xl:text-7xl font-extrabold text-gray-900 dark:text-white leading-tight">
                  
-                Know Your Profit Every Day.  <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">Sell Faster.</span> Never Run Out of Stock.
+                Know Your Daily Profit.  <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">Track Stock.</span> Run a Smart Business.
               </h1>
               
               <div className="flex flex-col sm:flex-row gap-4 pt-4">
                 <a href="/signup" className="group px-6 sm:px-8 py-3 sm:py-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-xl transition-all shadow-lg hover:shadow-xl text-center text-sm sm:text-base flex items-center justify-center gap-2">
-                  Create Your Store
+                  Start Now
                   <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                </a>
-                <a href="/subscription" className="px-6 sm:px-8 py-3 sm:py-4 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-blue-600 dark:text-blue-400 font-semibold rounded-xl transition-all shadow-md hover:shadow-lg border-2 border-blue-600 dark:border-blue-400 text-center text-sm sm:text-base">
-                  View Pricing
                 </a>
               </div>
 
@@ -122,6 +120,36 @@ export default function Home() {
                 />
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Video Section */}
+      <section className="w-full bg-gradient-to-br from-gray-50 via-blue-50 to-indigo-50 py-14 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 sm:py-20 lg:py-24">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 px-4 sm:px-6 lg:grid-cols-2 lg:gap-16 lg:px-8">
+          <div className="text-center lg:text-left">
+            <p className="mb-4 text-sm font-bold uppercase tracking-[0.2em] text-blue-700 dark:text-blue-300">
+              Business management, simplified
+            </p>
+            <h2 className="text-3xl font-extrabold leading-tight text-gray-900 dark:text-white sm:text-4xl lg:text-5xl">
+              Manage sales from multiple shops with one Account
+            </h2>
+            <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-gray-600 dark:text-gray-300 lg:mx-0 sm:text-lg">
+              Keep good Payment records, track debts and gain insights into your business performance.
+            </p>
+          </div>
+          <div className="overflow-hidden rounded-2xl border border-gray-200 bg-black shadow-2xl dark:border-gray-700">
+            <video
+              className="aspect-video w-full object-contain"
+              controls
+              playsInline
+              preload="none"
+              poster="/db.png"
+              aria-label="MarketBook product overview video"
+            >
+              <source src="/marketbook.mp4" type="video/mp4" />
+              Your browser does not support HTML video.
+            </video>
           </div>
         </div>
       </section>
@@ -411,118 +439,6 @@ export default function Home() {
       </section>
 
       {/* Pricing Section */}
-      <section id="pricing" className="relative w-full py-16 sm:py-20 lg:py-24 bg-gradient-to-br from-gray-50 to-blue-50 dark:from-gray-900 dark:to-gray-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-gray-900 dark:text-white mb-4">
-              Simple, Transparent Pricing
-            </h2>
-            <p className="text-lg text-gray-600 dark:text-gray-300 mb-2">
-              Start FREE. Upgrade only when you need to.
-            </p>
-            <p className="text-sm text-green-600 dark:text-green-400 font-semibold">
-              ✓ No credit card required • Upgrade as your business grows
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto">
-            {/* FREE Plan */}
-            <div className="bg-white dark:bg-gray-800 rounded-2xl p-8 border-2 border-gray-200 dark:border-gray-700 hover:border-blue-500 dark:hover:border-blue-400 transition-all">
-              <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Free</h3>
-              <div className="mb-4">
-                <span className="text-4xl font-bold text-gray-900 dark:text-white">₦0</span>
-                <span className="text-gray-600 dark:text-gray-400">/forever</span>
-              </div>
-              <ul className="space-y-3 mb-6">
-                <li className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                  <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                  <span>1 User</span>
-                </li>
-                <li className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                  <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                  <span>10 Products</span>
-                </li>
-                <li className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                  <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                  <span>Basic POS</span>
-                </li>
-              </ul>
-              <a href="/signup" className="block w-full text-center px-6 py-3 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-900 dark:text-white font-semibold rounded-lg transition-all">
-                Start Free
-              </a>
-            </div>
-
-            {/* STARTER Plan */}
-            <div className="bg-white dark:bg-gray-800 rounded-2xl p-8 border-2 border-blue-500 dark:border-blue-400 relative shadow-xl transform scale-105">
-              <div className="absolute -top-4 left-1/2 transform -translate-x-1/2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-4 py-1 rounded-full text-sm font-semibold">
-                Most Popular
-              </div>
-              <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Starter</h3>
-              <div className="mb-4">
-                <span className="text-4xl font-bold text-gray-900 dark:text-white">₦70,000</span>
-                <span className="text-gray-600 dark:text-gray-400">/year</span>
-              </div>
-              <ul className="space-y-3 mb-6">
-                <li className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                  <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                  <span>2 Users</span>
-                </li>
-                <li className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                  <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                  <span>50 Products</span>
-                </li>
-                <li className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                  <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                  <span>Inventory Management</span>
-                </li>
-                <li className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                  <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                  <span>Email Support</span>
-                </li>
-              </ul>
-              <a href="/signup" className="block w-full text-center px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold rounded-lg transition-all shadow-lg">
-                Get Started
-              </a>
-            </div>
-
-            {/* PROFESSIONAL Plan */}
-            <div className="bg-white dark:bg-gray-800 rounded-2xl p-8 border-2 border-gray-200 dark:border-gray-700 hover:border-blue-500 dark:hover:border-blue-400 transition-all">
-              <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Basic</h3>
-              <div className="mb-4">
-                <span className="text-4xl font-bold text-gray-900 dark:text-white">₦120,000</span>
-                <span className="text-gray-600 dark:text-gray-400">/year</span>
-              </div>
-              <ul className="space-y-3 mb-6">
-                <li className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                  <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                  <span>5 Users</span>
-                </li>
-                <li className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                  <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                  <span>500 Products</span>
-                </li>
-                <li className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                  <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                  <span>Multi-Store</span>
-                </li>
-                <li className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                  <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                  <span>Priority Support</span>
-                </li>
-              </ul>
-              <a href="/signup" className="block w-full text-center px-6 py-3 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-900 dark:text-white font-semibold rounded-lg transition-all">
-                Get Started
-              </a>
-            </div>
-          </div>
-
-          <div className="text-center mt-8">
-            <a href="/subscription" className="text-blue-600 dark:text-blue-400 hover:underline font-semibold">
-              View all plans and features →
-            </a>
-          </div>
-        </div>
-      </section>
 
       {/* FAQ Section */}
       <section className="relative w-full py-16 sm:py-20 lg:py-24 bg-gray-50 dark:bg-gray-900">
@@ -835,6 +751,29 @@ export default function Home() {
         </div>
       </section>
 
+      {/* Contact Section */}
+      <section id="contact" className="relative w-full py-16 sm:py-20 lg:py-24 bg-white dark:bg-gray-900">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-start">
+            <div>
+              <span className="inline-flex items-center rounded-full bg-blue-50 dark:bg-blue-900/30 px-4 py-2 text-sm font-semibold text-blue-700 dark:text-blue-300">
+                Contact Us
+              </span>
+              <h2 className="mt-5 text-3xl sm:text-4xl font-extrabold text-gray-900 dark:text-white">
+                How can we help?
+              </h2>
+              <p className="mt-4 text-base sm:text-lg leading-relaxed text-gray-600 dark:text-gray-300">
+                Send our team a message about your questions, support needs, or business requests. We’ll get back to you by email.
+              </p>
+              <p className="mt-6 text-gray-700 dark:text-gray-300">
+                Prefer email? <a href="mailto:info@marketbook.app" className="font-semibold text-blue-600 hover:underline dark:text-blue-400">info@marketbook.app</a>
+              </p>
+            </div>
+            <ContactForm />
+          </div>
+        </div>
+      </section>
+
       {/* CTA Section */}
       <section className="relative w-full py-16 sm:py-20 lg:py-24 bg-gradient-to-r from-blue-600 to-indigo-700">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
@@ -848,7 +787,7 @@ export default function Home() {
             Start FREE today. No credit card required. Upgrade anytime.
           </p>
           <a href="/signup" className="inline-flex items-center gap-2 px-8 sm:px-12 py-3 sm:py-4 bg-white hover:bg-gray-50 text-blue-600 font-bold rounded-xl transition-all shadow-xl hover:shadow-2xl text-sm sm:text-base lg:text-lg">
-            Start Free Now
+            Start Now
             <ArrowRight className="w-5 h-5" />
           </a>
         </div>

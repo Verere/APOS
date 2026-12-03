@@ -15,7 +15,7 @@ const getTransporter = () => {
   })
 }
 
-export async function sendEmail({ to, subject, text, html }) {
+export async function sendEmail({ to, subject, text, html, replyTo }) {
   const transporter = getTransporter()
   if (!transporter) {
     // fallback for dev: log the message
@@ -33,6 +33,7 @@ export async function sendEmail({ to, subject, text, html }) {
       subject,
       text,
       html,
+      replyTo,
     })
     
     console.log('✅ Email sent successfully to:', to)
