@@ -21,6 +21,7 @@ import payments from "@/models/payments";
 import  Product  from '@/models/product';
 import  Eod  from '@/models/eod';
 import moment from 'moment'
+import { getOrderTotal, getProductSalesAmount } from '@/lib/orderAmounts'
 
     var date = moment();
 const bDate = date.format('D/MM/YYYY')
@@ -448,10 +449,28 @@ export async function fetchEods(slug,  bDate) {
   //fetch All  orders
 export async function fetchAllOrders(slug, options = {}) {
     const withMeta = Boolean(options?.withMeta)
+    const paginated = options?.paginated === true
+    const includeSummary = paginated && options?.includeSummary === true
+    const page = paginated ? Math.max(1, Math.floor(Number(options?.page) || 1)) : 1
+    const pageSize = paginated
+      ? Math.min(100, Math.max(1, Math.floor(Number(options?.pageSize) || 50)))
+      : null
     const DB_TIMEOUT_MS = Number(options?.dbTimeoutMs || 2500)
     const startedAt = Date.now()
     let phase = 'database connection'
     let phaseStartedAt = startedAt
+    const filter = { slug, isCancelled: false }
+    if (typeof options?.businessDate === 'string' && options.businessDate.trim()) {
+      filter.bDate = options.businessDate.trim()
+    }
+    const createdAtRange = {}
+    if (options?.createdAtFrom instanceof Date && Number.isFinite(options.createdAtFrom.getTime())) {
+      createdAtRange.$gte = options.createdAtFrom
+    }
+    if (options?.createdAtTo instanceof Date && Number.isFinite(options.createdAtTo.getTime())) {
+      createdAtRange.$lte = options.createdAtTo
+    }
+    if (Object.keys(createdAtRange).length) filter.createdAt = createdAtRange
 
     console.info('[fetchAllOrders] started', { slug, dbTimeoutMs: DB_TIMEOUT_MS })
 
@@ -465,18 +484,48 @@ export async function fetchAllOrders(slug, options = {}) {
 
       phase = 'orders query'
       phaseStartedAt = Date.now()
+      const skip = paginated ? (page - 1) * pageSize : 0
       console.info('[fetchAllOrders] query started', {
         slug,
-        filter: { isCancelled: false },
-        sort: { createdAt: -1 },
-        limit: 50,
+        filter,
+        sort: { createdAt: -1, _id: -1 },
+        ...(paginated ? { page, pageSize, skip } : {}),
       })
 
-      const result = await Order.find({slug, isCancelled:false}).sort({createdAt:"desc"}).limit(50)
+      const orderQuery = Order.find(filter).sort({ createdAt: -1, _id: -1 })
+      if (paginated) orderQuery.skip(skip).limit(pageSize)
+
+      const [result, totalOrders, summaryOrders] = await Promise.all([
+        orderQuery.lean(),
+        paginated ? Order.countDocuments(filter) : Promise.resolve(null),
+        includeSummary
+          ? Order.find(filter)
+              .select('amount totalAmount deliveryCost serviceChargeCost discountCost amountPaid')
+              .lean()
+          : Promise.resolve(null),
+      ])
+      const summary = includeSummary
+        ? summaryOrders.reduce((totals, order) => ({
+            productSales: totals.productSales + getProductSalesAmount(order),
+            totalDue: totals.totalDue + getOrderTotal(order),
+            amountCollected: totals.amountCollected + Number(order?.amountPaid || 0),
+            discounts: totals.discounts + Number(order?.discountCost || 0),
+            deliveryFees: totals.deliveryFees + Number(order?.deliveryCost || 0),
+            serviceCharges: totals.serviceCharges + Number(order?.serviceChargeCost || 0),
+          }), {
+            productSales: 0,
+            totalDue: 0,
+            amountCollected: 0,
+            discounts: 0,
+            deliveryFees: 0,
+            serviceCharges: 0,
+          })
+        : null
       console.info('[fetchAllOrders] query completed', {
         slug,
         durationMs: Date.now() - phaseStartedAt,
         orderCount: result.length,
+        ...(paginated ? { totalOrders } : {}),
       })
 
       phase = 'serialize results'
@@ -485,6 +534,11 @@ export async function fetchAllOrders(slug, options = {}) {
       if (withMeta) {
         return {
           orders: serialized,
+          totalOrders: paginated ? totalOrders : result.length,
+          page,
+          pageSize: pageSize || result.length,
+          totalPages: paginated ? Math.ceil(totalOrders / pageSize) : 1,
+          summary,
           serverUnavailable: false,
           serverErrorMessage: '',
         }
@@ -504,6 +558,11 @@ export async function fetchAllOrders(slug, options = {}) {
       if (withMeta) {
         return {
           orders: [],
+          totalOrders: 0,
+          page,
+          pageSize: pageSize || 0,
+          totalPages: 0,
+          summary: null,
           serverUnavailable: true,
           serverErrorMessage: String(err?.message || 'Database is temporarily unavailable'),
         }

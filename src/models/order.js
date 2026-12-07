@@ -100,4 +100,7 @@ OrderSchema.pre('validate', function (next) {
     next();
 });
 
+OrderSchema.index({ slug: 1, isCancelled: 1, bDate: 1, createdAt: -1, _id: -1 });
+OrderSchema.index({ slug: 1, isCancelled: 1, createdAt: -1, _id: -1 });
+
 export default mongoose.models.order || mongoose.model('order', OrderSchema) 

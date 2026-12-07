@@ -140,7 +140,6 @@ const DashBoardPage = async ({ params, searchParams }) => {
  
 
    // Fetch stats - Pass slug directly as a string, not as an object
-  const orders = await fetchAllOrders(slug) || []
   const users = await fetchAllstoreMembers(slug) || []
   const products = await fetchProducts(slug) || []
 
@@ -150,6 +149,10 @@ const DashBoardPage = async ({ params, searchParams }) => {
   const periodEnd = filterMode === 'month'
     ? new Date(selectedYear, selectedMonthIndex + 1, 0, 23, 59, 59, 999)
     : new Date(selectedDateValue.getFullYear(), selectedDateValue.getMonth(), selectedDateValue.getDate(), 23, 59, 59, 999)
+  const orders = await fetchAllOrders(slug, {
+    createdAtFrom: periodStart,
+    createdAtTo: periodEnd,
+  }) || []
   
   const periodExpenses = await Expense.find({
     storeId: store._id,

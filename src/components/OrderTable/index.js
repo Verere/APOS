@@ -1,7 +1,6 @@
 "use client"
 
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { usePathname, useRouter } from 'next/navigation'
 import { Table } from '@radix-ui/themes'
 import DatePicker from 'react-datepicker'
 import { format } from 'date-fns'
@@ -12,6 +11,7 @@ import { CheckCircle, Printer } from 'lucide-react'
 import { GlobalContext } from '@/context'
 import { currencyFormat } from '@/utils/currency'
 import { formatTime } from '@/utils/date'
+import { fetchAllOrders } from '@/actions/fetch'
 import { updateCancelOrder } from '@/actions/update'
 import { toast } from 'react-toastify'
 import db from '@/lib/db/db'
@@ -59,13 +59,32 @@ function CancelConfirmToast({ onConfirm, onClose }) {
   )
 }
 
-const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErrorMessage = '', deliveryEnabled = false, serviceChargeEnabled = false, discountEnabled = false }) => {
+const OrderTable = ({
+  patients = [],
+  slug,
+  initialBusinessDate = '',
+  initialPage = 1,
+  pageSize = 50,
+  totalOrders: initialTotalOrders = 0,
+  orderSummary: initialOrderSummary = null,
+  serverUnavailable: initialServerUnavailable = false,
+  serverErrorMessage: initialServerErrorMessage = '',
+  deliveryEnabled = false,
+  serviceChargeEnabled = false,
+  discountEnabled = false,
+}) => {
   const { user, store } = useContext(GlobalContext)
-  const pathname = usePathname()
-  const { replace } = useRouter()
   const printRef = useRef(null)
+  const orderRequestIdRef = useRef(0)
 
   const [selectedDate, setSelectedDate] = useState(null)
+  const [orderRows, setOrderRows] = useState(patients)
+  const [currentPage, setCurrentPage] = useState(initialPage)
+  const [totalOrders, setTotalOrders] = useState(initialTotalOrders)
+  const [orderSummary, setOrderSummary] = useState(initialOrderSummary)
+  const [ordersLoading, setOrdersLoading] = useState(false)
+  const [serverUnavailable, setServerUnavailable] = useState(initialServerUnavailable)
+  const [serverErrorMessage, setServerErrorMessage] = useState(initialServerErrorMessage)
   const [cancelingOrderId, setCancelingOrderId] = useState(null)
   const [exportLoading, setExportLoading] = useState('')
   const [showPrintModal, setShowPrintModal] = useState(false)
@@ -99,7 +118,55 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
     if (slug) loadReceiptSettings()
   }, [slug])
 
-  const bDate = useMemo(() => moment().format('D/MM/YYYY'), [])
+  const bDate = useMemo(
+    () => initialBusinessDate || moment().format('D/MM/yyyy'),
+    [initialBusinessDate]
+  )
+  const targetBusinessDate = selectedDate ? format(selectedDate, 'd/MM/yyyy') : bDate
+
+  const loadOrdersPage = useCallback(async (page, businessDate, includeSummary = false) => {
+    const requestId = orderRequestIdRef.current + 1
+    orderRequestIdRef.current = requestId
+    setOrdersLoading(true)
+    setOrderRows([])
+    if (includeSummary) setOrderSummary(null)
+
+    try {
+      const result = await fetchAllOrders(slug, {
+        withMeta: true,
+        paginated: true,
+        page,
+        pageSize,
+        businessDate,
+        includeSummary,
+      })
+
+      if (requestId !== orderRequestIdRef.current) return null
+      const resultPageCount = Number(result?.totalPages || 0)
+      if (!result?.serverUnavailable && resultPageCount > 0 && page > resultPageCount) {
+        return await loadOrdersPage(resultPageCount, businessDate, includeSummary)
+      }
+
+      setOrderRows(Array.isArray(result?.orders) ? result.orders : [])
+      setCurrentPage(resultPageCount === 0 ? 1 : Number(result?.page || page))
+      setTotalOrders(Number(result?.totalOrders || 0))
+      if (includeSummary) setOrderSummary(result?.summary || null)
+      setServerUnavailable(Boolean(result?.serverUnavailable))
+      setServerErrorMessage(String(result?.serverErrorMessage || ''))
+      return result
+    } catch (error) {
+      if (requestId === orderRequestIdRef.current) {
+        setOrderRows([])
+        setTotalOrders(0)
+        if (includeSummary) setOrderSummary(null)
+        setServerUnavailable(true)
+        setServerErrorMessage(String(error?.message || 'Unable to load orders'))
+      }
+      return null
+    } finally {
+      if (requestId === orderRequestIdRef.current) setOrdersLoading(false)
+    }
+  }, [pageSize, slug])
 
   const loadQueuedItems = useCallback(async () => {
     setLoadingQueuedItems(true)
@@ -122,11 +189,14 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
     void loadQueuedItems()
   }, [serverUnavailable, loadQueuedItems])
 
-  const filteredOrders = useMemo(() => {
-    const targetDate = selectedDate ? format(selectedDate, 'd/MM/yyyy') : bDate
-    return (patients || []).filter((order) => order?.bDate === targetDate)
-  }, [patients, selectedDate, bDate])
-  const showDiscount = discountEnabled || filteredOrders.some((order) => Number(order?.discountCost || 0) > 0)
+  const filteredOrders = useMemo(
+    () => (orderRows || []).filter((order) => order?.bDate === targetBusinessDate),
+    [orderRows, targetBusinessDate]
+  )
+  const showDiscount = discountEnabled || Number(orderSummary?.discounts || 0) > 0
+  const totalPages = Math.max(1, Math.ceil(totalOrders / pageSize))
+  const firstVisibleOrder = totalOrders === 0 ? 0 : (currentPage - 1) * pageSize + 1
+  const lastVisibleOrder = Math.min(currentPage * pageSize, totalOrders)
 
   const exportReport = async (formatType) => {
     setExportLoading(formatType)
@@ -149,7 +219,29 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
         const amount = Number(value || 0)
         return Number.isFinite(amount) ? amount : 0
       }
-      const exportRows = filteredOrders.map((order) => {
+      const exportOrders = []
+      const exportPageSize = 100
+      let totalExportPages = 1
+
+      for (let page = 1; page <= totalExportPages; page += 1) {
+        const result = await fetchAllOrders(slug, {
+          withMeta: true,
+          paginated: true,
+          page,
+          pageSize: exportPageSize,
+          businessDate: targetBusinessDate,
+        })
+
+        if (result?.serverUnavailable) {
+          throw new Error(result.serverErrorMessage || 'Unable to load orders for export')
+        }
+
+        exportOrders.push(...(Array.isArray(result?.orders) ? result.orders : []))
+        if (page === 1) totalExportPages = Number(result?.totalPages || 1)
+      }
+
+      const exportShowDiscount = discountEnabled || exportOrders.some((order) => Number(order?.discountCost || 0) > 0)
+      const exportRows = exportOrders.map((order) => {
         const isoDate = normalizeOrderDate(order?.bDate, order?.createdAt)
         return {
           orderNumber: order?.orderNum || 'N/A',
@@ -206,7 +298,7 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
         'Total Due (NGN)',
         ...(deliveryEnabled ? ['Delivery Fee (NGN)'] : []),
         ...(serviceChargeEnabled ? ['Service Charge (NGN)'] : []),
-        ...(showDiscount ? ['Discount (NGN)'] : []),
+        ...(exportShowDiscount ? ['Discount (NGN)'] : []),
       ]
       const csvCell = (value) => {
         let text = String(value ?? '')
@@ -234,7 +326,7 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
           metadataRow('Outstanding balance (NGN)', outstandingBalance),
           ...(deliveryEnabled ? [metadataRow('Total delivery fees (NGN)', totalDelivery)] : []),
           ...(serviceChargeEnabled ? [metadataRow('Total service charges (NGN)', totalServiceCharge)] : []),
-          ...(showDiscount ? [metadataRow('Total discounts (NGN)', totalDiscount)] : []),
+          ...(exportShowDiscount ? [metadataRow('Total discounts (NGN)', totalDiscount)] : []),
           Array(headers.length).fill(''),
           headers,
           ...exportRows.map((order) => [
@@ -249,7 +341,7 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
             order.totalDue,
             ...(deliveryEnabled ? [order.deliveryCost] : []),
             ...(serviceChargeEnabled ? [order.serviceChargeCost] : []),
-            ...(showDiscount ? [order.discountCost] : []),
+            ...(exportShowDiscount ? [order.discountCost] : []),
           ]),
         ]
         const csvContent = `\uFEFF${csvRows
@@ -277,7 +369,7 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
           formatReportCurrency(order.totalDue),
           ...(deliveryEnabled ? [formatReportCurrency(order.deliveryCost)] : []),
           ...(serviceChargeEnabled ? [formatReportCurrency(order.serviceChargeCost)] : []),
-          ...(showDiscount ? [formatReportCurrency(order.discountCost)] : []),
+          ...(exportShowDiscount ? [formatReportCurrency(order.discountCost)] : []),
         ])
         const columnWidths = headers.map((header) => Math.min(42, Math.max(12, header.length + 2)))
         displayRows.forEach((row) => row.forEach((value, index) => {
@@ -321,7 +413,7 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
           feeSummaryAmountColumns.push(nextFeeSummaryColumn)
           nextFeeSummaryColumn += 2
         }
-        if (showDiscount) {
+        if (exportShowDiscount) {
           feeSummary.push('Discounts (NGN)', totalDiscount)
           feeSummaryAmountColumns.push(nextFeeSummaryColumn)
         }
@@ -402,7 +494,7 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
             order.totalDue,
             ...(deliveryEnabled ? [order.deliveryCost] : []),
             ...(serviceChargeEnabled ? [order.serviceChargeCost] : []),
-            ...(showDiscount ? [order.discountCost] : []),
+            ...(exportShowDiscount ? [order.discountCost] : []),
           ])
           row.height = 24
           row.eachCell((cell, columnNumber) => {
@@ -415,13 +507,13 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
             cell.border = { bottom: { style: 'hair', color: { argb: 'FFD9E2F3' } } }
             cell.alignment = {
               vertical: 'middle',
-              horizontal: [4, 5, 9, ...(deliveryEnabled ? [10] : []), ...(serviceChargeEnabled ? [deliveryEnabled ? 11 : 10] : []), ...(showDiscount ? [10 + Number(deliveryEnabled) + Number(serviceChargeEnabled)] : [])].includes(columnNumber) ? 'right' : 'left',
+              horizontal: [4, 5, 9, ...(deliveryEnabled ? [10] : []), ...(serviceChargeEnabled ? [deliveryEnabled ? 11 : 10] : []), ...(exportShowDiscount ? [10 + Number(deliveryEnabled) + Number(serviceChargeEnabled)] : [])].includes(columnNumber) ? 'right' : 'left',
               wrapText: columnNumber === 3,
             }
           })
           row.getCell(4).numFmt = '"₦"#,##0.00;[Red]-"₦"#,##0.00'
           row.getCell(5).numFmt = '"₦"#,##0.00;[Red]-"₦"#,##0.00'
-          for (const columnNumber of [9, ...(deliveryEnabled ? [10] : []), ...(serviceChargeEnabled ? [deliveryEnabled ? 11 : 10] : []), ...(showDiscount ? [10 + Number(deliveryEnabled) + Number(serviceChargeEnabled)] : [])]) {
+          for (const columnNumber of [9, ...(deliveryEnabled ? [10] : []), ...(serviceChargeEnabled ? [deliveryEnabled ? 11 : 10] : []), ...(exportShowDiscount ? [10 + Number(deliveryEnabled) + Number(serviceChargeEnabled)] : [])]) {
             row.getCell(columnNumber).numFmt = '"₦"#,##0.00;[Red]-"₦"#,##0.00'
           }
           if (excelDate) row.getCell(6).numFmt = 'dd mmm yyyy'
@@ -464,7 +556,7 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
         const enabledFeeTotals = [
           ...(deliveryEnabled ? [`Delivery fees: ${formatReportCurrency(totalDelivery).replace(/₦/g, 'NGN ')}`] : []),
           ...(serviceChargeEnabled ? [`Service charges: ${formatReportCurrency(totalServiceCharge).replace(/₦/g, 'NGN ')}`] : []),
-          ...(showDiscount ? [`Discounts: ${formatReportCurrency(totalDiscount).replace(/₦/g, 'NGN ')}`] : []),
+          ...(exportShowDiscount ? [`Discounts: ${formatReportCurrency(totalDiscount).replace(/₦/g, 'NGN ')}`] : []),
         ]
         const feeSummaryLines = enabledFeeTotals.length
           ? document.splitTextToSize(enabledFeeTotals.join(' | '), pageWidth - 24)
@@ -484,7 +576,7 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
           formatReportCurrency(order.totalDue).replace(/₦/g, 'NGN '),
           ...(deliveryEnabled ? [formatReportCurrency(order.deliveryCost).replace(/₦/g, 'NGN ')] : []),
           ...(serviceChargeEnabled ? [formatReportCurrency(order.serviceChargeCost).replace(/₦/g, 'NGN ')] : []),
-          ...(showDiscount ? [formatReportCurrency(order.discountCost).replace(/₦/g, 'NGN ')] : []),
+          ...(exportShowDiscount ? [formatReportCurrency(order.discountCost).replace(/₦/g, 'NGN ')] : []),
         ])
         autoTable(document, {
           head: [headers],
@@ -518,7 +610,7 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
             8: { cellWidth: 23, halign: 'right' },
             ...(deliveryEnabled ? { 9: { cellWidth: 20, halign: 'right' } } : {}),
             ...(serviceChargeEnabled ? { [deliveryEnabled ? 10 : 9]: { cellWidth: 20, halign: 'right' } } : {}),
-            ...(showDiscount ? { [9 + Number(deliveryEnabled) + Number(serviceChargeEnabled)]: { cellWidth: 20, halign: 'right' } } : {}),
+            ...(exportShowDiscount ? { [9 + Number(deliveryEnabled) + Number(serviceChargeEnabled)]: { cellWidth: 20, halign: 'right' } } : {}),
           },
           didDrawPage: (page) => {
             const pageHeight = document.internal.pageSize.getHeight()
@@ -558,14 +650,14 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
         throw new Error(result.error)
       }
       toast.success('Order cancelled successfully')
-      replace(pathname)
+      await loadOrdersPage(currentPage, targetBusinessDate, true)
     } catch (error) {
       console.error('Cancel order error:', error)
       toast.error(error?.message || 'Failed to cancel order')
     } finally {
       setCancelingOrderId(null)
     }
-  }, [pathname, replace, user])
+  }, [currentPage, loadOrdersPage, targetBusinessDate, user])
 
   const requestCancelOrder = useCallback((orderId) => {
     toast.warning(
@@ -613,7 +705,11 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
             <div className="relative">
               <DatePicker
                 selected={selectedDate}
-                onChange={(date) => setSelectedDate(date)}
+                onChange={(date) => {
+                  setSelectedDate(date)
+                  setCurrentPage(1)
+                  void loadOrdersPage(1, date ? format(date, 'd/MM/yyyy') : bDate, true)
+                }}
                 dateFormat="dd/MM/yyyy"
                 className="border border-gray-300 px-4 py-3 rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent shadow-sm hover:border-gray-400 transition-colors"
                 placeholderText="Select a date..."
@@ -641,33 +737,33 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
         <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
           <div className="min-w-0 rounded-lg border border-blue-200 bg-gradient-to-br from-blue-50 to-blue-100 p-4 dark:border-blue-800 dark:from-blue-950/60 dark:to-blue-900/40">
             <p className="mb-1 text-sm text-gray-600 dark:text-slate-300">Total Orders</p>
-            <p className="break-words text-xl font-bold leading-tight tabular-nums text-blue-700 dark:text-blue-200 [overflow-wrap:anywhere] sm:text-2xl">{filteredOrders.length}</p>
+            <p className="break-words text-xl font-bold leading-tight tabular-nums text-blue-700 dark:text-blue-200 [overflow-wrap:anywhere] sm:text-2xl">{totalOrders}</p>
           </div>
           <div className="min-w-0 rounded-lg border border-green-200 bg-gradient-to-br from-green-50 to-green-100 p-4 dark:border-green-800 dark:from-green-950/60 dark:to-green-900/40">
             <p className="mb-1 text-sm text-gray-600 dark:text-slate-300">Total Revenue</p>
             <p className="break-words text-xl font-bold leading-tight tabular-nums text-green-700 dark:text-green-200 [overflow-wrap:anywhere] sm:text-2xl">
-              {currencyFormat(filteredOrders.reduce((sum, order) => sum + getProductSalesAmount(order), 0))}
+              {currencyFormat(orderSummary?.productSales || 0)}
             </p>
           </div>
           {showDiscount && (
             <div className="min-w-0 rounded-lg border border-emerald-200 bg-gradient-to-br from-emerald-50 to-emerald-100 p-4 dark:border-emerald-800 dark:from-emerald-950/60 dark:to-emerald-900/40">
               <p className="mb-1 text-sm text-gray-600 dark:text-slate-300">Discounts</p>
               <p className="break-words text-xl font-bold leading-tight tabular-nums text-emerald-700 dark:text-emerald-200 [overflow-wrap:anywhere] sm:text-2xl">
-                {currencyFormat(filteredOrders.reduce((sum, order) => sum + Number(order?.discountCost || 0), 0))}
+                {currencyFormat(orderSummary?.discounts || 0)}
               </p>
             </div>
           )}
           <div className="min-w-0 rounded-lg border border-purple-200 bg-gradient-to-br from-purple-50 to-purple-100 p-4 dark:border-purple-800 dark:from-purple-950/60 dark:to-purple-900/40">
             <p className="mb-1 text-sm text-gray-600 dark:text-slate-300">Amount Collected</p>
             <p className="break-words text-xl font-bold leading-tight tabular-nums text-purple-700 dark:text-purple-200 [overflow-wrap:anywhere] sm:text-2xl">
-              {currencyFormat(filteredOrders.reduce((sum, order) => sum + Number(order?.amountPaid || 0), 0))}
+              {currencyFormat(orderSummary?.amountCollected || 0)}
             </p>
           </div>
           {deliveryEnabled && (
             <div className="min-w-0 rounded-lg border border-amber-200 bg-gradient-to-br from-amber-50 to-amber-100 p-4 dark:border-amber-800 dark:from-amber-950/60 dark:to-amber-900/40">
               <p className="mb-1 text-sm text-gray-600 dark:text-slate-300">Delivery Fees</p>
               <p className="break-words text-xl font-bold leading-tight tabular-nums text-amber-700 dark:text-amber-200 [overflow-wrap:anywhere] sm:text-2xl">
-                {currencyFormat(filteredOrders.reduce((sum, order) => sum + Number(order?.deliveryCost || 0), 0))}
+                {currencyFormat(orderSummary?.deliveryFees || 0)}
               </p>
             </div>
           )}
@@ -675,7 +771,7 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
             <div className="min-w-0 rounded-lg border border-violet-200 bg-gradient-to-br from-violet-50 to-violet-100 p-4 dark:border-violet-800 dark:from-violet-950/60 dark:to-violet-900/40">
               <p className="mb-1 text-sm text-gray-600 dark:text-slate-300">Service Charges</p>
               <p className="break-words text-xl font-bold leading-tight tabular-nums text-violet-700 dark:text-violet-200 [overflow-wrap:anywhere] sm:text-2xl">
-                {currencyFormat(filteredOrders.reduce((sum, order) => sum + Number(order?.serviceChargeCost || 0), 0))}
+                {currencyFormat(orderSummary?.serviceCharges || 0)}
               </p>
             </div>
           )}
@@ -792,7 +888,13 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
             </Table.Header>
 
             <Table.Body>
-              {filteredOrders.length > 0 ? (
+              {ordersLoading ? (
+                <Table.Row>
+                  <Table.Cell colSpan={8} className="text-center py-12 text-sm text-gray-500">
+                    Loading orders...
+                  </Table.Cell>
+                </Table.Row>
+              ) : filteredOrders.length > 0 ? (
                 filteredOrders.map((order) => (
                   <Table.Row key={order?._id} className="hover:bg-gray-50 transition-colors">
                     <Table.RowHeaderCell className="font-semibold text-blue-600">#{order?.orderNum || 'N/A'}</Table.RowHeaderCell>
@@ -902,7 +1004,34 @@ const OrderTable = ({ patients = [], slug, serverUnavailable = false, serverErro
         </div>
       </div>
 
-   
+      <div className="mt-4 flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-gray-600">
+          {ordersLoading
+            ? 'Loading orders...'
+            : `Showing ${firstVisibleOrder}-${lastVisibleOrder} of ${totalOrders} orders`}
+        </p>
+        <div className="flex items-center justify-between gap-3 sm:justify-end">
+          <button
+            type="button"
+            onClick={() => void loadOrdersPage(currentPage - 1, targetBusinessDate)}
+            disabled={ordersLoading || currentPage <= 1}
+            className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Previous
+          </button>
+          <span className="text-sm text-gray-600">
+            Page {currentPage} of {totalPages}
+          </span>
+          <button
+            type="button"
+            onClick={() => void loadOrdersPage(currentPage + 1, targetBusinessDate)}
+            disabled={ordersLoading || currentPage >= totalPages}
+            className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Next
+          </button>
+        </div>
+      </div>
 
       {showPrintModal && completedOrder && (
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[60] p-4">
