@@ -469,9 +469,10 @@ export async function fetchAllOrders(slug, options = {}) {
         slug,
         filter: { isCancelled: false },
         sort: { createdAt: -1 },
+        limit: 50,
       })
 
-      const result = await Order.find({slug, isCancelled:false}).sort({createdAt:"desc"})
+      const result = await Order.find({slug, isCancelled:false}).sort({createdAt:"desc"}).limit(50)
       console.info('[fetchAllOrders] query completed', {
         slug,
         durationMs: Date.now() - phaseStartedAt,
