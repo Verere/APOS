@@ -449,6 +449,11 @@ export async function fetchEods(slug,  bDate) {
 export async function fetchAllOrders(slug, options = {}) {
     const withMeta = Boolean(options?.withMeta)
     const DB_TIMEOUT_MS = Number(options?.dbTimeoutMs || 2500)
+    const startedAt = Date.now()
+    let phase = 'database connection'
+    let phaseStartedAt = startedAt
+
+    console.info('[fetchAllOrders] started', { slug, dbTimeoutMs: DB_TIMEOUT_MS })
 
     try {
       await Promise.race([
@@ -458,8 +463,23 @@ export async function fetchAllOrders(slug, options = {}) {
         })
       ])
 
-      const result = await Order.find({slug, isCancelled:false}).sort({createdAt:"desc"})
+      phase = 'orders query'
+      phaseStartedAt = Date.now()
+      console.info('[fetchAllOrders] query started', {
+        slug,
+        filter: { isCancelled: false },
+        sort: { createdAt: -1 },
+      })
 
+      const result = await Order.find({slug, isCancelled:false}).sort({createdAt:"desc"})
+      console.info('[fetchAllOrders] query completed', {
+        slug,
+        durationMs: Date.now() - phaseStartedAt,
+        orderCount: result.length,
+      })
+
+      phase = 'serialize results'
+      phaseStartedAt = Date.now()
       const serialized = JSON.parse(JSON.stringify(result))
       if (withMeta) {
         return {
@@ -471,7 +491,15 @@ export async function fetchAllOrders(slug, options = {}) {
 
       return serialized;
     } catch (err) {
-      console.log(err);
+      console.error('[fetchAllOrders] failed', {
+        slug,
+        phase,
+        phaseDurationMs: Date.now() - phaseStartedAt,
+        totalDurationMs: Date.now() - startedAt,
+        errorName: err?.name || 'Error',
+        errorMessage: String(err?.message || err),
+        errorCode: err?.code || null,
+      }, err)
       if (withMeta) {
         return {
           orders: [],
